@@ -191,20 +191,50 @@
     }
     .itinerary-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 
-    /* 当日简明路线标题（无多余注释） */
+    /* 当日简明路线大标题（第一部分） */
     .day-summary {
-      padding: 9px 12px;
-      margin-bottom: 10px;
+      padding: 10px 12px;
+      margin-bottom: 0;
       background: #f1f5f9;
       border: 1px solid #e2e8f0;
       border-radius: 11px;
     }
     .day-summary h2 {
-      font-size: 13.5px;
+      font-size: 14px;
       font-weight: 800;
       color: #0f172a;
-      line-height: 1.4;
+      line-height: 1.45;
       letter-spacing: 0.1px;
+    }
+
+    /* 左侧三部分之间明显的分隔线与留白 */
+    .nav-divider {
+      height: 0;
+      border-top: 2px solid #cbd5e1;
+      margin: 18px 2px 14px;
+    }
+    .section-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: 0.6px;
+      margin: 0 0 8px 4px;
+    }
+    .section-label-bar {
+      width: 4px;
+      height: 13px;
+      border-radius: 99px;
+      background: var(--day-color, #0284c7);
+      display: inline-block;
+    }
+    .section-label.is-extra {
+      color: #334155;
+    }
+    .section-label.is-extra .section-label-bar {
+      background: #64748b;
     }
 
     /* 第2层：整天大画布（浅灰 #f1f5f9，清晰悬浮于纯白背景之上） */
@@ -1045,7 +1075,7 @@
         <span class="legend-item"><span class="leg-hotel"></span>三之轮酒店</span>
         <span class="legend-item"><span class="leg-sight"></span>景点顺序</span>
         <span class="legend-item"><span class="leg-food"></span>餐饮</span>
-        <span class="legend-item"><span class="leg-extra"></span>补充选项集</span>
+        <span class="legend-item"><span class="leg-extra"></span>补充</span>
       </div>
     </section>
   </main>
@@ -1176,6 +1206,7 @@
       {
         id: "d1-nrt", day: "d1", order: 1,
         time: "13:50–16:30", name: "成田国际机场 T1 → 京成 Skyliner",
+        activity: "落地乘快线进城",
         jpName: "成田空港第1ターミナル → 日暮里/京成上野",
         lat: 35.7647, lng: 140.3863, type: "transit", source: "new",
         budget: "约 ¥2,580（Skyliner）",
@@ -1183,7 +1214,8 @@
       },
       {
         id: "d1-hotel", day: "d1", order: 2,
-        time: "16:30–17:10", name: "plat hostel keikyu minowa forest（酒店办理入住放行李）",
+        time: "16:30–17:10", name: "plat hostel keikyu minowa forest",
+        activity: "酒店办理入住、放行李",
         jpName: "東京都台東区竜泉3-39-5（三之轮站步行5分）",
         lat: 35.7248, lng: 139.7934, type: "hotel", source: "saved",
         budget: "7晚固定基地",
@@ -1191,7 +1223,8 @@
       },
       {
         id: "d1-asakusa-view", day: "d1", order: 3,
-        time: "17:30–18:10", name: "浅草文化观光中心 8F 免费展望台",
+        time: "17:30–18:10", name: "浅草文化观光中心 8F",
+        activity: "免费观望台、俯瞰雷门与晴空塔",
         jpName: "浅草文化観光センター 展望テラス（开至22:00）",
         lat: 35.7107, lng: 139.7966, type: "sight", source: "saved",
         budget: "免费",
@@ -1199,7 +1232,8 @@
       },
       {
         id: "d1-sensoji", day: "d1", order: 4,
-        time: "18:15–19:00", name: "浅草寺 & 雷门（夜间点灯）",
+        time: "18:15–19:00", name: "浅草寺 & 雷门",
+        activity: "逛古寺、拍夜间点灯",
         jpName: "浅草寺・雷門",
         lat: 35.7148, lng: 139.7967, type: "sight", source: "new",
         budget: "免费",
@@ -1207,7 +1241,8 @@
       },
       {
         id: "d1-yakiniku-king", day: "d1", order: 5,
-        time: "19:15–20:45", name: "Yakiniku King 浅草 ROX 店（烤肉自助）",
+        time: "19:15–20:45", name: "Yakiniku King 浅草 ROX 店",
+        activity: "吃烤肉自助",
         jpName: "焼肉きんぐ 浅草ROX店（ROX 2G 4F）",
         lat: 35.7124, lng: 139.7929, type: "food", source: "saved",
         budget: "约 ¥3,500–4,200/人（约170–200 RMB）",
@@ -1217,7 +1252,8 @@
       // ==================== DAY 2 (2/1 周一 · 富士山报团) ====================
       {
         id: "d2-fuji-tour", day: "d2", order: 1,
-        time: "07:50–18:00", name: "富士山一日游（报团 · JR 东京站丸之内北口集合/散团）",
+        time: "07:50–18:00", name: "富士山一日游",
+        activity: "东京站集合跟团游富士山",
         jpName: "JR東京駅 丸の内北口（富士山バスツアー集合場所）",
         lat: 35.6826, lng: 139.7668, type: "transit", source: "saved",
         budget: "常规巴士 ¥156–220/人",
@@ -1226,7 +1262,8 @@
       },
       {
         id: "d2-tokyo-sta", day: "d2", order: 2,
-        time: "18:00–19:00", name: "东京站丸之内红砖夜景 & 东京站动漫一番街",
+        time: "18:00–19:00", name: "东京站丸之内 & 一番街",
+        activity: "拍红砖夜景、逛动漫周边街",
         jpName: "東京駅丸の内・東京駅一番街",
         lat: 35.6812, lng: 139.7671, type: "sight", source: "saved",
         budget: "免费逛街",
@@ -1234,7 +1271,8 @@
       },
       {
         id: "d2-rokuran", day: "d2", order: 3,
-        time: "19:00–20:00", name: "六厘舍 东京站一番街店（浓郁沾面）/ 东京站斑鸠拉面",
+        time: "19:00–20:00", name: "六厘舍 / 东京站斑鸠拉面",
+        activity: "吃浓郁沾面或拉面",
         jpName: "六厘舎 東京駅一番街店（B1F 东京拉面街）",
         lat: 35.6810, lng: 139.7681, type: "food", source: "new",
         budget: "约 ¥1,100–1,400/人（约55–70 RMB）",
@@ -1244,7 +1282,8 @@
       // ==================== DAY 3 (2/2 周二 · 原宿/表参道/涩谷) ====================
       {
         id: "d3-harajuku", day: "d3", order: 1,
-        time: "10:15–11:30", name: "里原宿 & 猫街（Cat Street 潮牌/中古球鞋）",
+        time: "10:15–11:30", name: "里原宿 & 猫街",
+        activity: "逛潮牌与中古球鞋店",
         jpName: "裏原宿・キャットストリート",
         lat: 35.6684, lng: 139.7062, type: "sight", source: "saved",
         budget: "自由逛街",
@@ -1252,7 +1291,8 @@
       },
       {
         id: "d3-omotesando", day: "d3", order: 2,
-        time: "11:30–13:15", name: "表参道建筑街（Omote-Sando Ave）& 午餐",
+        time: "11:30–13:15", name: "表参道",
+        activity: "逛建筑街景、吃午饭",
         jpName: "表参道・まい泉 青山本店",
         lat: 35.6669, lng: 139.7089, type: "sight", source: "saved",
         budget: "午餐约 ¥1,500–2,200",
@@ -1260,7 +1300,8 @@
       },
       {
         id: "d3-parco", day: "d3", order: 3,
-        time: "13:30–15:40", name: "Shibuya Parco & 6F THE★JOJO WORLD TOKYO",
+        time: "13:30–15:40", name: "Shibuya Parco 6F",
+        activity: "逛 JOJO、任天堂与宝可梦周边",
         jpName: "渋谷PARCO（6F JOJO WORLD / Nintendo / Pokémon / CAPCOM）",
         lat: 35.6620, lng: 139.6987, type: "sight", source: "saved",
         budget: "免费入场 · 周边自选",
@@ -1268,7 +1309,8 @@
       },
       {
         id: "d3-shibuya-sky", day: "d3", order: 4,
-        time: "16:20–18:00", name: "Shibuya Sky（涩谷天空展望台 · 日落场）",
+        time: "16:20–18:00", name: "Shibuya Sky",
+        activity: "观望台、看日落与夜景",
         jpName: "SHIBUYA SKY（渋谷スクランブルスクエア 46F）",
         lat: 35.6584, lng: 139.7022, type: "sight", source: "saved",
         budget: "约 ¥2,700–3,400（提前4周抢票）",
@@ -1276,7 +1318,8 @@
       },
       {
         id: "d3-miyashita", day: "d3", order: 5,
-        time: "18:10–19:30", name: "涩谷十字路口 & 中心街 / 宫下公园",
+        time: "18:10–19:30", name: "涩谷十字路口 & 宫下公园",
+        activity: "打卡十字路口、逛商圈与屋顶公园",
         jpName: "渋谷スクランブル交差点・MIYASHITA PARK",
         lat: 35.6620, lng: 139.7019, type: "sight", source: "new",
         budget: "免费逛街",
@@ -1284,7 +1327,8 @@
       },
       {
         id: "d3-yakiniku-en", day: "d3", order: 6,
-        time: "19:45–21:15", name: "烤内脏烧肉 缘 涩谷店（A5和牛）",
+        time: "19:45–21:15", name: "烤内脏烧肉 缘 涩谷店",
+        activity: "吃和牛烧肉与厚切牛舌",
         jpName: "ホルモン焼肉 縁 渋谷店（道玄坂2-16-1）",
         lat: 35.6589, lng: 139.6967, type: "food", source: "saved",
         budget: "约 ¥4,500–5,800/人（约220–280 RMB）",
@@ -1294,7 +1338,8 @@
       // ==================== DAY 4 (2/3 周三 · 皇居/银座/东京塔/台场) ====================
       {
         id: "d4-imperial", day: "d4", order: 1,
-        time: "09:30–11:00", name: "皇居（江户城二重桥 & 东御苑）",
+        time: "09:30–11:00", name: "皇居",
+        activity: "逛江户城二重桥与东御苑",
         jpName: "皇居・江戸城跡",
         lat: 35.6852, lng: 139.7528, type: "sight", source: "saved",
         budget: "免费（东御苑周一/五闭园）",
@@ -1302,7 +1347,8 @@
       },
       {
         id: "d4-ginza", day: "d4", order: 2,
-        time: "11:15–14:15", name: "银座（12层优衣库 / 无印良品旗舰店 / 伊东屋）",
+        time: "11:15–14:15", name: "银座",
+        activity: "逛优衣库、无印良品与伊东屋旗舰店",
         jpName: "銀座四丁目・中央通り",
         lat: 35.6712, lng: 139.7650, type: "sight", source: "new",
         budget: "逛街免税",
@@ -1310,7 +1356,8 @@
       },
       {
         id: "d4-rangetsu", day: "d4", order: 3,
-        time: "12:00–13:00", name: "RANGETSU of TOKYO 银座店（午市和牛汉堡肉）",
+        time: "12:00–13:00", name: "RANGETSU of TOKYO 银座店",
+        activity: "吃午市黑毛和牛汉堡肉",
         jpName: "銀座ランゲツ（银座3-5-8）",
         lat: 35.6736, lng: 139.7664, type: "food", source: "new",
         budget: "约 ¥1,400–1,800/人（约70–90 RMB）",
@@ -1318,7 +1365,8 @@
       },
       {
         id: "d4-shiba-tower", day: "d4", order: 4,
-        time: "14:40–16:30", name: "芝公园（4号地）& 东京铁塔",
+        time: "14:40–16:30", name: "芝公园 & 东京铁塔",
+        activity: "逛公园、拍东京塔全景与仰角",
         jpName: "芝公園・東京タワー",
         lat: 35.6586, lng: 139.7454, type: "sight", source: "saved",
         budget: "外观免费（登塔约 ¥1,500）",
@@ -1326,7 +1374,8 @@
       },
       {
         id: "d4-odaiba-park", day: "d4", order: 5,
-        time: "17:15–18:30", name: "海鸥线跨海 → 台场海滨公园（自由女神+彩虹大桥夜景）",
+        time: "17:15–18:30", name: "台场海滨公园",
+        activity: "坐海鸥线看海、拍自由女神与彩虹大桥夜景",
         jpName: "お台場海浜公園・自由の女神像",
         lat: 35.6279, lng: 139.7718, type: "sight", source: "new",
         budget: "海鸥线约 ¥330 · 公园免费",
@@ -1334,7 +1383,8 @@
       },
       {
         id: "d4-divercity", day: "d4", order: 6,
-        time: "18:30–20:30", name: "DiverCity Tokyo（1:1 独角兽高达立像）",
+        time: "18:30–20:30", name: "DiverCity Tokyo",
+        activity: "看独角兽高达变形秀、逛模型基地",
         jpName: "実物大ユニコーンガンダム立像（ダイバーシティ東京）",
         lat: 35.6251, lng: 139.7755, type: "sight", source: "new",
         budget: "免费观赏 · 7F 高达基地自选",
@@ -1342,7 +1392,8 @@
       },
       {
         id: "d4-kaneko-odaiba", day: "d4", order: 7,
-        time: "19:15–20:15", name: "金子半之助 DiverCity 店 / 东京拉面国技馆 舞",
+        time: "19:15–20:15", name: "金子半之助 / 东京拉面国技馆",
+        activity: "吃大虾天丼或拉面",
         jpName: "金子半之助 ダイバーシティ東京店（2F） / AQUA CITY 5F",
         lat: 35.6255, lng: 139.7750, type: "food", source: "new",
         budget: "约 ¥1,200–1,600/人（约60–80 RMB）",
@@ -1352,7 +1403,8 @@
       // ==================== DAY 5 (2/4 周四 · 镰仓/江之岛) ====================
       {
         id: "d5-komachi", day: "d5", order: 1,
-        time: "09:15–10:45", name: "镰仓站 → 若宫大路 & 鹤冈八幡宫",
+        time: "09:15–10:45", name: "若宫大路 & 鹤冈八幡宫",
+        activity: "逛古都参道与神社",
         jpName: "若宮大路・鶴岡八幡宮",
         lat: 35.3258, lng: 139.5564, type: "sight", source: "new",
         budget: "免费",
@@ -1360,7 +1412,8 @@
       },
       {
         id: "d5-hachikura", day: "d5", order: 2,
-        time: "11:00–12:00", name: "和彩八仓 小町通店（湘南熟吻仔鱼丼）",
+        time: "11:00–12:00", name: "和彩八仓 小町通店",
+        activity: "吃湘南熟吻仔鱼海鲜丼",
         jpName: "和彩八倉 小町通り店（镰仓市小町2-7-28 2F）",
         lat: 35.3214, lng: 139.5522, type: "food", source: "new",
         budget: "约 ¥2,000–2,800/人（约100–140 RMB）",
@@ -1368,7 +1421,8 @@
       },
       {
         id: "d5-kokomae", day: "d5", order: 3,
-        time: "12:30–13:00", name: "镰仓高校前站（平交道快速打卡）",
+        time: "12:30–13:00", name: "镰仓高校前站",
+        activity: "打卡灌篮高手平交道与海景电车",
         jpName: "鎌倉高校前駅 踏切",
         lat: 35.3067, lng: 139.5005, type: "sight", source: "new",
         budget: "江之电约 ¥260",
@@ -1376,7 +1430,8 @@
       },
       {
         id: "d5-shichirigahama", day: "d5", order: 4,
-        time: "13:15–14:40", name: "七里滨海滩 & Windera Cafe 海景咖啡",
+        time: "13:15–14:40", name: "七里滨海滩 & Windera Cafe",
+        activity: "逛海滩、喝海景咖啡",
         jpName: "七里ヶ浜海岸 / Windera Cafe Shichirigahama",
         lat: 35.3064, lng: 139.5110, type: "food", source: "saved",
         budget: "咖啡甜品约 ¥1,200–2,000/人",
@@ -1384,7 +1439,8 @@
       },
       {
         id: "d5-enoshima", day: "d5", order: 5,
-        time: "15:00–17:30", name: "江之岛（朝日本店章鱼仙贝 → 江岛神社 → 鱼见亭/稚儿之渊日落）",
+        time: "15:00–17:30", name: "江之岛",
+        activity: "吃章鱼仙贝、逛神社、看太平洋日落",
         jpName: "江の島・あさひ本店・魚見亭",
         lat: 35.2998, lng: 139.4803, type: "sight", source: "saved",
         budget: "章鱼仙贝 ¥500 · 鱼见亭约 ¥2,200",
@@ -1394,7 +1450,8 @@
       // ==================== DAY 6 (2/5 周五 · 秋叶原/新宿) ====================
       {
         id: "d6-kanda", day: "d6", order: 1,
-        time: "10:15–11:00", name: "神田明神（秋叶原二次元祈福神社）",
+        time: "10:15–11:00", name: "神田明神",
+        activity: "逛二次元祈福神社",
         jpName: "神田明神",
         lat: 35.7020, lng: 139.7679, type: "sight", source: "new",
         budget: "免费",
@@ -1402,7 +1459,8 @@
       },
       {
         id: "d6-akihabara", day: "d6", order: 2,
-        time: "11:05–16:00", name: "秋叶原电器街（无线电会馆 / 骏河屋 / Super Potato / Yodobashi）",
+        time: "11:05–16:00", name: "秋叶原电器街",
+        activity: "逛手办、卡牌、中古与复古游戏店",
         jpName: "秋葉原電気街",
         lat: 35.6984, lng: 139.7713, type: "sight", source: "saved",
         budget: "免税购物自选",
@@ -1410,7 +1468,8 @@
       },
       {
         id: "d6-marugo", day: "d6", order: 3,
-        time: "12:15–13:15", name: "丸五炸猪排（とんかつ丸五）/ Roast Beef 大野",
+        time: "12:15–13:15", name: "丸五炸猪排 / Roast Beef 大野",
+        activity: "吃厚切炸猪排或烤牛肉盖饭",
         jpName: "とんかつ丸五 / ローストビーフ大野 秋葉原店",
         lat: 35.6972, lng: 139.7702, type: "food", source: "new",
         budget: "约 ¥1,800–2,400/人",
@@ -1418,7 +1477,8 @@
       },
       {
         id: "d6-tocho", day: "d6", order: 4,
-        time: "16:40–17:40", name: "东京都厅 45F 免费展望台 & 外墙光雕投影秀",
+        time: "16:40–17:40", name: "东京都厅 45F",
+        activity: "免费观望台看日落、看外墙投影秀",
         jpName: "東京都庁 展望室 / TOKYO Night & Light",
         lat: 35.6896, lng: 139.6917, type: "sight", source: "new",
         budget: "免费",
@@ -1426,7 +1486,8 @@
       },
       {
         id: "d6-bridge", day: "d6", order: 5,
-        time: "17:45–18:10", name: "新都心步道桥（西新宿天桥机位）",
+        time: "17:45–18:10", name: "新都心步道桥",
+        activity: "拍西新宿摩天楼与车轨夜景",
         jpName: "新都心歩道橋",
         lat: 35.6929, lng: 139.6952, type: "sight", source: "saved",
         budget: "免费",
@@ -1434,7 +1495,8 @@
       },
       {
         id: "d6-mallory", day: "d6", order: 6,
-        time: "18:20–19:30", name: "Mallory Pork Steak 西新宿店（超厚漫画猪排）",
+        time: "18:20–19:30", name: "Mallory Pork Steak 西新宿店",
+        activity: "吃超厚低温漫画猪排",
         jpName: "マロリーポークステーキ 西新宿店（Grand Tower B1F）",
         lat: 35.6961, lng: 139.6912, type: "food", source: "saved",
         budget: "约 ¥1,400–2,200/人",
@@ -1442,7 +1504,8 @@
       },
       {
         id: "d6-shinjuku-night", day: "d6", order: 7,
-        time: "19:45–21:15", name: "新宿东口 3D 巨猫 & 歌舞伎町哥斯拉头 / 堂吉诃德",
+        time: "19:45–21:15", name: "新宿东口 & 歌舞伎町",
+        activity: "看 3D 巨猫与哥斯拉头、逛堂吉诃德",
         jpName: "歌舞伎町・ドン・キホーテ新宿店",
         lat: 35.6948, lng: 139.7019, type: "sight", source: "saved",
         budget: "免费逛街",
@@ -1452,7 +1515,8 @@
       // ==================== DAY 7 (2/6 周六 · 东京迪士尼海洋) ====================
       {
         id: "d7-tds", day: "d7", order: 1,
-        time: "08:00–21:15", name: "东京迪士尼海洋全天（具体玩法与地图见迪士尼攻略板块）",
+        time: "08:00–21:15", name: "东京迪士尼海洋",
+        activity: "全天玩主题乐园",
         jpName: "東京ディズニーシー",
         lat: 35.6267, lng: 139.8851, type: "sight", source: "saved",
         budget: "门票 + DPA（详见迪士尼板块）",
@@ -1463,7 +1527,8 @@
       // ==================== DAY 8 (2/7 周日 · 上野/东大/返程) ====================
       {
         id: "d8-keisei-ueno", day: "d8", order: 1,
-        time: "09:50–10:20", name: "京成上野站（寄放全部行李箱）",
+        time: "09:50–10:20", name: "京成上野站",
+        activity: "寄放全部行李箱",
         jpName: "京成上野駅 コインロッカー",
         lat: 35.7116, lng: 139.7740, type: "transit", source: "new",
         budget: "大号寄存柜约 ¥800–1,000/箱",
@@ -1471,7 +1536,8 @@
       },
       {
         id: "d8-ueno-park", day: "d8", order: 2,
-        time: "10:25–11:25", name: "上野恩赐公园（不忍池 / 清水观音堂 / 上野东照宫）",
+        time: "10:25–11:25", name: "上野恩赐公园",
+        activity: "逛公园、看东照宫与不忍池",
         jpName: "上野恩賜公園",
         lat: 35.7148, lng: 139.7734, type: "sight", source: "saved",
         budget: "免费",
@@ -1479,7 +1545,8 @@
       },
       {
         id: "d8-utokyo", day: "d8", order: 3,
-        time: "11:35–12:45", name: "东京大学 本乡校区（赤门 / 安田讲堂 / 三四郎池）",
+        time: "11:35–12:45", name: "东京大学 本乡校区",
+        activity: "逛校园、打卡赤门与安田讲堂",
         jpName: "東京大学 本郷キャンパス（赤門・安田講堂）",
         lat: 35.7126, lng: 139.7620, type: "sight", source: "saved",
         budget: "免费（周日中央食堂通常停业）",
@@ -1487,7 +1554,8 @@
       },
       {
         id: "d8-kamoto", day: "d8", order: 4,
-        time: "13:00–14:00", name: "らーめん 鴨to葱 上野御徒町本店（鸭肉大葱拉面）",
+        time: "13:00–14:00", name: "らーめん 鴨to葱 上野本店",
+        activity: "吃鸭肉大葱清汤拉面",
         jpName: "らーめん 鴨to葱 上野御徒町本店（台东区上野6-4-15）",
         lat: 35.7082, lng: 139.7745, type: "food", source: "new",
         budget: "约 ¥1,100–1,400/人（约55–70 RMB）",
@@ -1495,7 +1563,8 @@
       },
       {
         id: "d8-ameyoko", day: "d8", order: 5,
-        time: "14:15–17:00", name: "多庆屋（Takeya 紫色免税大楼）& OS Drug 扫货",
+        time: "14:15–17:00", name: "多庆屋 & OS Drug",
+        activity: "免税扫货买药妆零食",
         jpName: "多慶屋 TAKEYA1・アメヤ横丁",
         lat: 35.7073, lng: 139.7764, type: "sight", source: "new",
         budget: "免税购物扫尾",
@@ -1503,7 +1572,8 @@
       },
       {
         id: "d8-return-nrt", day: "d8", order: 6,
-        time: "17:40–21:35", name: "17:40 京成 Skyliner → 18:21 抵成田 T1（21:35 航班）",
+        time: "17:40–21:35", name: "京成 Skyliner → 成田 T1",
+        activity: "乘快线去机场办退税返程",
         jpName: "京成スカイライナー → 成田空港第1ターミナル",
         lat: 35.7647, lng: 140.3863, type: "transit", source: "new",
         budget: "约 ¥2,580",
@@ -1511,26 +1581,29 @@
       }
     ];
 
-    // 补充选项集（当天主线附近/顺路，不去某些主线点时无缝替换；地图上为更小的实心点，不参与连线）
+    // 补充选项集（当天主线附近/顺路；地图上为更小的实心点，不参与连线）
     const EXTRAS = [
       // Day 1 浅草周边
       {
         id: "ex-d1-skytree", day: "d1", type: "sight", source: "saved",
-        name: "隅田川步道桥 & 东京晴空塔夜景", jpName: "すみだリバーウォーク / 東京スカイツリー",
+        name: "隅田川步道桥 & 晴空塔", activity: "沿河散步、近拍晴空塔夜景",
+        jpName: "すみだリバーウォーク / 東京スカイツリー",
         lat: 35.7101, lng: 139.8107, near: "浅草步行12分",
         budget: "免费散步",
         desc: "吃完晚饭精力足，沿隅田川步道桥散步 12 分钟近拍 634 米亮灯晴空塔。"
       },
       {
         id: "ex-d1-gyukatsu", day: "d1", type: "food", source: "new",
-        name: "浅草炸牛排（浅草牛かつ）", jpName: "浅草牛かつ（雷门斜对面）",
+        name: "浅草炸牛排", activity: "吃石板现烤炸牛排",
+        jpName: "浅草牛かつ（雷门斜对面）",
         lat: 35.7109, lng: 139.7962, near: "雷门斜对面",
         budget: "约 ¥2,000–2,600/人",
         desc: "不想吃烤肉自助时的无缝平替，石板现烤炸牛排配山药泥麦饭，晚间排队较短。"
       },
       {
         id: "ex-d1-kappabashi", day: "d1", type: "sight", source: "new",
-        name: "合羽桥道具街（厨具与逼真食物模型街）", jpName: "かっぱ橋道具街",
+        name: "合羽桥道具街", activity: "逛厨具与仿真食物模型街",
+        jpName: "かっぱ橋道具街",
         lat: 35.7146, lng: 139.7888, near: "浅草 ROX 步行6分",
         budget: "免费逛（多店 17:00–17:30 关门）",
         desc: "若抵酒店偏早，可先逛全长 800 米的日本专业厨刀、漆器与仿真食物模型街，比仲见世通好逛得多。"
@@ -1539,14 +1612,16 @@
       // Day 2 东京站周边
       {
         id: "ex-d2-kitte", day: "d2", type: "sight", source: "new",
-        name: "KITTE 丸之内 6F 免费屋顶花园", jpName: "KITTEガーデン（丸の内南口旁）",
+        name: "KITTE 丸之内 6F 花园", activity: "免费观望台、俯拍东京站夜景",
+        jpName: "KITTEガーデン（丸の内南口旁）",
         lat: 35.6797, lng: 139.7649, near: "东京站步行2分",
         budget: "免费（开至 22:00）",
         desc: "俯拍东京站红砖站房与新干线进站夜色的全东京最佳免费机位。"
       },
       {
         id: "ex-d2-kiwamiya", day: "d2", type: "food", source: "new",
-        name: "极味屋 东京站店（铁板和牛汉堡排）", jpName: "極味や 東京駅店（八重洲北口）",
+        name: "极味屋 东京站店", activity: "吃铁板现煎和牛汉堡排",
+        jpName: "極味や 東京駅店（八重洲北口）",
         lat: 35.6824, lng: 139.7689, near: "东京站内步行3分",
         budget: "约 ¥1,800–2,500/人",
         desc: "不想吃拉面时的东京站内人气替补，自己用筷子在热石上煎焦香和牛汉堡排。"
@@ -1555,28 +1630,32 @@
       // Day 3 原宿—表参道—涩谷周边
       {
         id: "ex-d3-meiji", day: "d3", type: "sight", source: "new",
-        name: "明治神宫", jpName: "明治神宮",
+        name: "明治神宫", activity: "逛森林神社参道",
+        jpName: "明治神宮",
         lat: 35.6764, lng: 139.6993, near: "原宿站旁步行3分",
         budget: "免费",
         desc: "若早起精力足，09:15 先穿巨型原木鸟居与都市森林参道，逛完刚好衔接 10:30 开门的里原宿潮牌。"
       },
       {
         id: "ex-d3-yoyogi", day: "d3", type: "sight", source: "new",
-        name: "代代木公园", jpName: "代々木公園",
+        name: "代代木公园", activity: "逛公园、晒太阳散步",
+        jpName: "代々木公園",
         lat: 35.6717, lng: 139.6949, near: "明治神宫旁步行2分",
         budget: "免费",
         desc: "远离商业街喧嚣的超大开阔公园，适合上午晒太阳慢走。"
       },
       {
         id: "ex-d3-daikanyama", day: "d3", type: "sight", source: "new",
-        name: "代官山 茑屋书店", jpName: "代官山 蔦屋書店",
+        name: "代官山 茑屋书店", activity: "逛最美书店与设计街区",
+        jpName: "代官山 蔦屋書店",
         lat: 35.6490, lng: 139.6997, near: "涩谷往南1站/步行15分",
         budget: "免费逛",
         desc: "如果不想在表参道或宫下公园逛太久，步行或坐东急东横线 1 站即达东京建筑设计感最强的最美书店街区。"
       },
       {
         id: "ex-d3-takahashi", day: "d3", type: "food", source: "saved",
-        name: "Ramen Takahashi 惠比寿店（烤飞鱼盐拉面）", jpName: "焼きあご塩らー麺 たかはし 恵比寿店",
+        name: "Ramen Takahashi 惠比寿店", activity: "吃烤飞鱼盐味拉面",
+        jpName: "焼きあご塩らー麺 たかはし 恵比寿店",
         lat: 35.6476, lng: 139.7094, near: "涩谷 JR 1站（2分钟）",
         budget: "约 ¥1,100–1,400/人",
         desc: "不想吃贵价烧肉时的原收藏平替！吃完从惠比寿坐日比谷线一车直达三之轮酒店。"
@@ -1585,28 +1664,32 @@
       // Day 4 皇居—银座—东京塔—台场顺路
       {
         id: "ex-d4-forum", day: "d4", type: "sight", source: "new",
-        name: "东京国际论坛 玻璃中庭", jpName: "東京国際フォーラム",
+        name: "东京国际论坛", activity: "逛玻璃钢架中庭、拍照",
+        jpName: "東京国際フォーラム",
         lat: 35.6769, lng: 139.7636, near: "皇居→银座步行必经",
         budget: "免费",
         desc: "船骨状巨型钢架玻璃中庭，视觉极具冲击力且免费，皇居走到银座正好路过，不想逛银座商场时强烈推荐。"
       },
       {
         id: "ex-d4-udon", day: "d4", type: "food", source: "saved",
-        name: "Udon Oniyanma 新桥店（西新桥第2双葉ビル旁）", jpName: "おにやんま 新橋店",
+        name: "Udon Oniyanma 新桥店", activity: "吃平价立食赞岐乌冬",
+        jpName: "おにやんま 新橋店",
         lat: 35.6681, lng: 139.7529, near: "银座→东京塔顺路",
         budget: "约 ¥600–900/人",
         desc: "原收藏坐标周边！立食神级赞岐鸡天乌冬，不到 ¥45 RMB 吃撑。"
       },
       {
         id: "ex-d4-zojoji", day: "d4", type: "sight", source: "new",
-        name: "增上寺（古寺与东京塔同框）", jpName: "増上寺",
+        name: "增上寺", activity: "逛古寺、拍古寺与东京塔同框",
+        jpName: "増上寺",
         lat: 35.6574, lng: 139.7482, near: "芝公园紧邻步行2分",
         budget: "免费",
         desc: "德川家菩提寺，大殿飞檐背后正对红色东京塔，经典古今同框构图。"
       },
       {
         id: "ex-d4-hamarikyu", day: "d4", type: "sight", source: "new",
-        name: "滨离宫恩赐庭园", jpName: "浜離宮恩賜庭園",
+        name: "滨离宫恩赐庭园", activity: "逛海滨日式庭园",
+        jpName: "浜離宮恩賜庭園",
         lat: 35.6598, lng: 139.7636, near: "新桥海鸥线站步行7分",
         budget: "门票 ¥300",
         desc: "坐海鸥线去台场前的顺路清幽去处，汐留摩天楼环抱下的江户海水回游庭园。"
@@ -1615,28 +1698,32 @@
       // Day 5 镰仓—江之电沿线顺路
       {
         id: "ex-d5-hasedera", day: "d5", type: "sight", source: "new",
-        name: "长谷寺（由比滨海景展望台）", jpName: "長谷寺（鎌倉）",
+        name: "长谷寺", activity: "逛古寺、海景展望台看海",
+        jpName: "長谷寺（鎌倉）",
         lat: 35.3123, lng: 139.5333, near: "江之电长谷站步行5分",
         budget: "门票 ¥400",
         desc: "镰仓去镰仓高校前必经站点！山腰见晴台俯瞰整片由比滨海岸，比小町通值得逛十倍。"
       },
       {
         id: "ex-d5-daibutsu", day: "d5", type: "sight", source: "new",
-        name: "高德院 镰仓大佛", jpName: "高徳院（鎌倉大仏）",
+        name: "高德院 镰仓大佛", activity: "看露天青铜大佛",
+        jpName: "高徳院（鎌倉大仏）",
         lat: 35.3167, lng: 139.5357, near: "长谷寺步行6分",
         budget: "门票 ¥300",
         desc: "镰仓标志性露天青铜大佛，与长谷寺顺路连逛 25 分钟即完。"
       },
       {
         id: "ex-d5-inamuragasaki", day: "d5", type: "sight", source: "new",
-        name: "稻村崎海滨公园（无遮挡富士山海岸）", jpName: "稲村ヶ崎公園",
+        name: "稻村崎海滨公园", activity: "逛海滨公园、远眺富士山",
+        jpName: "稲村ヶ崎公園",
         lat: 35.3025, lng: 139.5245, near: "七里滨东侧步行12分/1站",
         budget: "免费",
         desc: "比镰仓高校前人少十倍的原生岬角海岸，晴天一眼收齐相模湾、江之岛与雪顶富士山。"
       },
       {
         id: "ex-d5-hokokuji", day: "d5", type: "sight", source: "new",
-        name: "报国寺（竹林庭园）", jpName: "報国寺",
+        name: "报国寺", activity: "逛竹林庭园、喝抹茶",
+        jpName: "報国寺",
         lat: 35.3201, lng: 139.5692, near: "鹤冈八幡宫公交8分",
         budget: "门票 ¥400",
         desc: "若想彻底跳过商业街、偏爱清幽古刹，千竿翠竹庭园配抹茶体验极佳。"
@@ -1645,35 +1732,40 @@
       // Day 6 秋叶原—新宿周边顺路
       {
         id: "ex-d6-skytree", day: "d6", type: "sight", source: "saved",
-        name: "东京晴空塔（白天登塔）", jpName: "東京スカイツリー",
+        name: "东京晴空塔", activity: "高空观望台登塔",
+        jpName: "東京スカイツリー",
         lat: 35.7101, lng: 139.8107, near: "酒店出发10分顺路",
         budget: "登塔约 ¥2,100–2,400",
         desc: "因已有浅草 8F、Shibuya Sky、东京都厅三个高空展望台故移入补充；若仍想登 634m 塔可 09:15 先去。"
       },
       {
         id: "ex-d6-jimbocho", day: "d6", type: "sight", source: "new",
-        name: "神保町（户外/滑雪装备街 & 旧书街）", jpName: "神保町・小川町スポーツ店街",
+        name: "神保町", activity: "逛户外滑雪装备与旧书街",
+        jpName: "神保町・小川町スポーツ店街",
         lat: 35.6959, lng: 139.7576, near: "秋叶原步行12分",
         budget: "免费逛",
         desc: "秋叶原西侧紧邻的宝藏街区，聚集全东京最全的滑雪/户外登山装备店与百年旧书店，毫无游客商业气息。"
       },
       {
         id: "ex-d6-alpen", day: "d6", type: "sight", source: "new",
-        name: "Alpen TOKYO 新宿东口旗舰店", jpName: "Alpen TOKYO（新宿东口）",
+        name: "Alpen TOKYO 新宿东口", activity: "逛大型体育户外与球鞋旗舰店",
+        jpName: "Alpen TOKYO（新宿东口）",
         lat: 35.6921, lng: 139.7013, near: "新宿东口步行1分",
         budget: "免税购物",
         desc: "8 层超大体育、户外露营与球鞋旗舰店，比歌舞伎町好逛无数倍。"
       },
       {
         id: "ex-d6-motomura", day: "d6", type: "food", source: "saved",
-        name: "炸牛排本村 新宿ALTA后店 / Momo Paradise 寿喜烧", jpName: "牛かつもと村 新宿アルタ裏店 / モーモーパラダイス",
+        name: "炸牛排本村 / Momo Paradise", activity: "吃石板炸牛排或寿喜烧自助",
+        jpName: "牛かつもと村 新宿アルタ裏店 / モーモーパラダイス",
         lat: 35.6932, lng: 139.7015, near: "新宿东口步行2分",
         budget: "炸牛排 ¥2,200 · 寿喜烧 ¥4,000",
         desc: "原收藏精准坐标点，不想吃西新宿猪排时的东口晚餐平替。"
       },
       {
         id: "ex-d6-negishi", day: "d6", type: "food", source: "saved",
-        name: "Negishi 牛舌 新宿东口店", jpName: "ねぎし 新宿東口店",
+        name: "Negishi 牛舌 新宿东口店", activity: "吃白牛舌山药泥麦饭",
+        jpName: "ねぎし 新宿東口店",
         lat: 35.6926, lng: 139.7021, near: "新宿东口步行2分",
         budget: "约 ¥1,900–2,600/人",
         desc: "原收藏店！免预约白牛舌山药泥麦饭，翻台快。"
@@ -1682,7 +1774,8 @@
       // Day 7 舞滨站顺路
       {
         id: "ex-d7-ikspiari", day: "d7", type: "food", source: "new",
-        name: "伊克斯皮儿莉（IKSPIARI 舞滨站餐饮街）", jpName: "イクスピアリ（舞浜駅隣接）",
+        name: "伊克斯皮儿莉", activity: "出园后吃平价晚饭、逛商场",
+        jpName: "イクスピアリ（舞浜駅隣接）",
         lat: 35.6345, lng: 139.8872, near: "舞滨站出园必经",
         budget: "约 ¥1,200–2,000/人",
         desc: "紧邻舞滨 JR 站，晚上出园后若饿了或不想在园内吃，可顺路解决平价晚饭。"
@@ -1691,28 +1784,32 @@
       // Day 8 上野—东京大学周边顺路
       {
         id: "ex-d8-tnm", day: "d8", type: "sight", source: "new",
-        name: "东京国立博物馆（日本刀剑/武士甲胄国宝）", jpName: "東京国立博物館",
+        name: "东京国立博物馆", activity: "看国宝武士刀、甲胄与浮世绘",
+        jpName: "東京国立博物館",
         lat: 35.7188, lng: 139.7765, near: "上野公园内步行3分",
         budget: "门票 ¥1,000",
         desc: "就在上野公园里！日本历史最悠久、藏品最顶级博物馆，真品武士刀与战国甲胄展厅口碑极佳。"
       },
       {
         id: "ex-d8-kahaku", day: "d8", type: "sight", source: "new",
-        name: "国立科学博物馆", jpName: "国立科学博物館",
+        name: "国立科学博物馆", activity: "看恐龙化石与蓝鲸标本",
+        jpName: "国立科学博物館",
         lat: 35.7163, lng: 139.7765, near: "上野公园内步行4分",
         budget: "门票 ¥630",
         desc: "门外有 1:1 巨型蓝鲸雕塑，馆内恐龙化石与日本科技展丰富，遇下雨天最佳替换。"
       },
       {
         id: "ex-d8-ohyama", day: "d8", type: "food", source: "new",
-        name: "肉的大山（和牛可乐饼 / 炸猪排饭）", jpName: "肉の大山 上野店",
+        name: "肉的大山 上野店", activity: "吃和牛可乐饼与牛排饭",
+        jpName: "肉の大山 上野店",
         lat: 35.7098, lng: 139.7749, near: "鸭to葱步行2分",
         budget: "可乐饼 ¥200 · 简餐 ¥1,000",
         desc: "不想排鸭 to 葱拉面时的老牌肉铺平替，门口站吃现炸和牛可乐饼很香。"
       },
       {
         id: "ex-d8-yanaka", day: "d8", type: "sight", source: "new",
-        name: "谷中银座商店街（昭和猫街）", jpName: "谷中銀座商店街",
+        name: "谷中银座商店街", activity: "逛老东京下町猫街",
+        jpName: "谷中銀座商店街",
         lat: 35.7277, lng: 139.7657, near: "上野/东大北侧步行15分",
         budget: "免费逛",
         desc: "保留老东京下町烟火气的小众坡道老街，不爱逛商业化阿美横丁时的绝佳替换。"
@@ -2127,16 +2224,22 @@
 
     map.on("moveend zoomend", updateEdgeHints);
 
-    // 渲染左侧日程列表（当日简短路线标题 + 纯时间段分组 + 底部「补充选项集」大画布）
+    // 渲染左侧日程列表：大标题 — 分隔线 — 主线 — 分隔线 — 补充
     function renderItinerary() {
       const container = document.getElementById("itineraryList");
       const dayMeta = getDayMeta(currentDay);
       const stops = getVisibleStops();
       const extras = getVisibleExtras();
 
+      // 第一部分：大标题
       let html = `
         <div class="day-summary">
           <h2>${dayMeta.title}</h2>
+        </div>
+        <div class="nav-divider"></div>
+        <div class="section-label" style="--day-color:${dayMeta.color}">
+          <span class="section-label-bar"></span>
+          <span>主线</span>
         </div>
       `;
 
@@ -2148,9 +2251,8 @@
               <div class="stop-body">
                 <div class="stop-head">
                   <div class="stop-name">${HOTEL.name}<span class="saved-star">★</span></div>
-                  <div class="stop-right">三之轮 5m</div>
                 </div>
-                <div class="stop-sub">7晚固定基地 · 日比谷线直达上野/秋叶原/银座/东京塔</div>
+                <div class="stop-sub">7晚固定住宿</div>
               </div>
             </div>
           </div>
@@ -2167,7 +2269,7 @@
         }
       });
 
-      // 按天分大画布渲染主行程
+      // 第二部分：主线大画布
       const dayGroups = [];
       const dayMap = new Map();
       stops.forEach(s => {
@@ -2210,7 +2312,7 @@
             isFood ? "is-food" : "",
             selectedStopId === s.id ? "selected" : ""
           ].filter(Boolean).join(" ");
-          const baseSub = s.budget ? s.budget : (s.jpName ? s.jpName.split("（")[0] : "");
+          const baseSub = s.activity || "";
           const shortSub = currentDay === "all"
             ? (baseSub ? `${s.time} · ${baseSub}` : s.time)
             : baseSub;
@@ -2234,18 +2336,16 @@
         html += `</div>`;
       });
 
-      // 下方独立大画布：补充选项集（顺路替换，地图上小实心点且不连线）
+      // 第三部分：补充（独立分隔线 + 留白 + 补充画布，无多余小注释）
       if (extras.length > 0) {
         const extraColor = currentDay === "all" ? "#475569" : dayMeta.color;
         html += `
+          <div class="nav-divider"></div>
+          <div class="section-label is-extra">
+            <span class="section-label-bar"></span>
+            <span>补充</span>
+          </div>
           <div class="extra-canvas" style="--day-color:${extraColor}">
-            <div class="extra-canvas-head">
-              <div class="extra-canvas-title">
-                <span class="extra-dot-icon"></span>
-                <span>补充选项集</span>
-              </div>
-              <span class="extra-canvas-sub">顺路备选 · 地图不连线</span>
-            </div>
         `;
         extras.forEach(e => {
           const eDayMeta = getDayMeta(e.day);
@@ -2257,8 +2357,8 @@
             selectedStopId === e.id ? "selected" : ""
           ].filter(Boolean).join(" ");
           const subTxt = currentDay === "all"
-            ? `${eDayMeta.short.replace("Day ", "D")} · ${e.near}${e.budget ? ` · ${e.budget}` : ""}`
-            : `${e.near}${e.budget ? ` · ${e.budget}` : ""}`;
+            ? `${eDayMeta.short.replace("Day ", "D")} · ${e.activity}`
+            : e.activity;
 
           html += `
             <div class="${rowCls}" id="card-${e.id}" onclick="focusStop('${e.id}')">
