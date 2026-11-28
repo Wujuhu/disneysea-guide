@@ -1,0 +1,2619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2027 东京八日游 · 双方案可视化行程地图（1/31 - 2/7）</title>
+  <!-- Leaflet CSS (优先国内/全球稳定镜像，带备用回退) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #111622;
+      --surface: #171e2e;
+      --surface-hover: #1e273b;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f3f4f6;
+      --muted: #8b95a7;
+      --accent: #38bdf8;
+      --food: #f59e0b;
+      --food-bg: rgba(245, 158, 11, 0.12);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 顶部栏：清爽浅色极简 */
+    .topbar {
+      height: 52px;
+      flex-shrink: 0;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 12px;
+      z-index: 1000;
+      position: relative;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      color: #0f172a;
+    }
+    .brand-sub {
+      font-size: 11.5px;
+      color: #64748b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: nowrap;
+    }
+
+    .action-btn {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .action-btn:hover { background: #e2e8f0; color: #0f172a; border-color: #94a3b8; }
+    .action-btn.highlight {
+      color: #be123c;
+      border-color: #fda4af;
+      background: #fff1f2;
+    }
+    .action-btn.highlight:hover { background: #ffe4e6; border-color: #fb7185; }
+
+    /* 主体布局 */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+      background: #ffffff;
+    }
+
+    /* 左侧边栏：纯白背景 → 浅灰大画布 → 深灰景点小方块 三层强区分度 */
+    .sidebar {
+      width: 400px;
+      max-width: 44vw;
+      background: #ffffff;
+      border-right: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      z-index: 500;
+      transition: transform 0.22s ease;
+    }
+
+    /* 日期导航条 */
+    .day-tabs {
+      display: flex;
+      overflow-x: auto;
+      gap: 2px;
+      padding: 8px 10px 0;
+      border-bottom: 1px solid #e2e8f0;
+      background: #ffffff;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .day-tabs::-webkit-scrollbar { display: none; }
+
+    .day-tab {
+      border: none;
+      border-bottom: 2.5px solid transparent;
+      background: transparent;
+      color: #64748b;
+      padding: 6px 10px 9px;
+      cursor: pointer;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: color 0.14s ease, border-color 0.14s ease;
+    }
+    .day-tab:hover { color: #0f172a; }
+    .day-tab.active {
+      color: #0f172a;
+      border-bottom-color: var(--tab-color, #0284c7);
+    }
+    .day-tab-top {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    .lock-pip {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #e11d48;
+      display: inline-block;
+    }
+    .day-tab-sub {
+      font-size: 10px;
+      opacity: 0.78;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 筛选条：纯白底 */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+    .chip {
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #64748b;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.14s ease;
+    }
+    .chip:hover { color: #0f172a; background: #f1f5f9; }
+    .chip.active {
+      background: #e2e8f0;
+      border-color: #cbd5e1;
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    /* 日程滚动列表：纯白背景 + 同风格浅灰滚动条 */
+    .itinerary-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 10px 20px 12px;
+      background: #ffffff;
+      scrollbar-width: thin;
+      scrollbar-color: #cbd5e1 #ffffff;
+    }
+    .itinerary-scroll::-webkit-scrollbar { width: 7px; }
+    .itinerary-scroll::-webkit-scrollbar-track { background: #ffffff; }
+    .itinerary-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 99px;
+      border: 2px solid #ffffff;
+    }
+    .itinerary-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* 当日简明提要 */
+    .day-summary {
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+    }
+    .day-summary-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .day-summary h2 {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.35;
+    }
+    .day-status {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #475569;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .day-status.is-lock { color: #e11d48; }
+    .day-status.is-flex { color: #059669; }
+    .day-note {
+      margin-top: 5px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #475569;
+    }
+    .day-note strong { color: #0f172a; font-weight: 700; }
+
+    /* 第2层：整天大画布（浅灰 #f1f5f9，清晰悬浮于纯白背景之上） */
+    .day-canvas {
+      background: #f1f5f9;
+      border: 1px solid #dde4ee;
+      border-top: 3px solid var(--day-color, #0284c7);
+      border-radius: 14px;
+      padding: 10px 10px 6px;
+      margin-bottom: 14px;
+    }
+    .day-canvas-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px 8px;
+      margin-bottom: 7px;
+      border-bottom: 1px solid #dce3ed;
+      cursor: pointer;
+    }
+    .day-canvas-title {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .day-canvas-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--day-color, #0284c7);
+    }
+    .day-canvas-sub {
+      font-size: 11px;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    /* 分组细分隔标题 */
+    .period-header {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: #64748b;
+      margin: 10px 0 6px 4px;
+    }
+
+    /* 第3层：每个景点独立圆角小方块（更深的柔和灰 #e2e8f0，在浅灰大画布上清晰立体） */
+    .stop-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 11px;
+      margin-bottom: 7px;
+      border-radius: 10px;
+      border: 1px solid #cfd8e3;
+      background: #e2e8f0;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .stop-row:hover {
+      background: #d5dfec;
+      border-color: #94a3b8;
+    }
+    .stop-row.selected {
+      background: #dbeafe;
+      border-color: #0284c7;
+      box-shadow: 0 0 0 1px rgba(2, 132, 199, 0.28);
+    }
+    /* 餐饮小方块：缩进 + 柔和暖琥珀画布，与深灰景点卡片高对比 */
+    .stop-row.is-food {
+      margin-left: 14px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid #fcd34d;
+      border-left: 3.5px solid #d97706;
+      background: #fef3c7;
+    }
+    .stop-row.is-food:hover { background: #fde68a; border-color: #f59e0b; }
+    .stop-row.is-food.selected {
+      background: #fde68a;
+      border-color: #d97706;
+    }
+
+    /* 红色圆圈带「删」专属可删标记 */
+    .del-circle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 9.5px;
+      font-weight: 800;
+      margin-left: 6px;
+      flex-shrink: 0;
+      vertical-align: middle;
+    }
+
+    /* 高对比度顺序标号 vs 餐饮徽标 */
+    .stop-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+      font-variant-numeric: tabular-nums;
+    }
+    .stop-badge.sight {
+      background: #ffffff;
+      color: #090d16;
+      border: 2.5px solid var(--day-color, #38bdf8);
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .stop-badge.transit {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1.5px solid #64748b;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .stop-badge.food {
+      width: 19px;
+      height: 19px;
+      border-radius: 5px;
+      background: #d97706;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    .stop-badge.hotel {
+      background: #f59e0b;
+      color: #090d16;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .stop-body { flex: 1; min-width: 0; }
+    .stop-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .stop-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.35;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stop-row.is-food .stop-name {
+      font-size: 12.5px;
+      color: #78350f;
+      font-weight: 700;
+    }
+    .saved-star {
+      color: #d97706;
+      font-size: 11px;
+      margin-left: 4px;
+      vertical-align: 1px;
+    }
+    .stop-right {
+      font-size: 11px;
+      color: #475569;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .stop-sub {
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: #475569;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 1;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .stop-row.is-food .stop-sub { color: #92400e; }
+
+    /* 地图容器 */
+    .map-wrap {
+      flex: 1;
+      position: relative;
+      height: 100%;
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #0b1220;
+    }
+
+    /* 地图悬浮控件 */
+    .map-float-top {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 600;
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .map-pill {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+      transition: all 0.14s ease;
+    }
+    .map-pill:hover { color: #0f172a; background: #f1f5f9; }
+    .map-pill.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+      font-weight: 700;
+    }
+
+    /* 地图边缘视野外小圆点预告（精准射线交点，悬停展示名称，点击飞过去） */
+    .edge-hints-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 620;
+      overflow: hidden;
+    }
+    .edge-dot-btn {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--hint-color, #0284c7);
+      border: 2.5px solid #ffffff;
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .edge-dot-btn:hover {
+      transform: translate(-50%, -50%) scale(1.22);
+      z-index: 650;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.6);
+    }
+    .edge-dot-tip {
+      position: absolute;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+    .edge-dot-btn:hover .edge-dot-tip { opacity: 1; }
+    .edge-dot-btn.side-left .edge-dot-tip { left: 26px; top: 50%; transform: translateY(-50%); }
+    .edge-dot-btn.side-right .edge-dot-tip { right: 26px; top: 50%; transform: translateY(-50%); }
+    .edge-dot-btn.side-top .edge-dot-tip { top: 26px; left: 50%; transform: translateX(-50%); }
+    .edge-dot-btn.side-bottom .edge-dot-tip { bottom: 26px; left: 50%; transform: translateX(-50%); }
+
+    /* 极简图例 */
+    .map-legend {
+      position: absolute;
+      bottom: 14px;
+      left: 14px;
+      z-index: 600;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .leg-sight {
+      width: 13px; height: 13px; border-radius: 50%;
+      background: #fff; border: 2.5px solid #38bdf8;
+      display: inline-block;
+    }
+    .leg-food {
+      width: 10px; height: 10px; border-radius: 3px;
+      background: #d97706; border: 1.5px solid #fff;
+      display: inline-block;
+    }
+    .leg-hotel {
+      width: 13px; height: 13px; border-radius: 50%;
+      background: #f59e0b; border: 2px solid #090d16;
+      display: inline-block;
+    }
+
+    /* 地图自定义标记：景点高对比白底黑字 + 餐饮小巧不挡路 */
+    .mk-sight {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      color: #090d16;
+      font-weight: 900;
+      border-radius: 50%;
+      border: 3px solid var(--mk-color, #38bdf8);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      transition: transform 0.14s ease;
+      font-variant-numeric: tabular-nums;
+    }
+    .mk-sight:hover { transform: scale(1.16); }
+
+    .mk-transit {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      color: #f8fafc;
+      font-weight: 800;
+      font-size: 10px;
+      border-radius: 6px;
+      border: 2px solid #94a3b8;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    .mk-food {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #d97706;
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 9px;
+      border-radius: 4px;
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+      transition: transform 0.15s ease;
+      opacity: 0.92;
+    }
+    .mk-food:hover {
+      transform: scale(1.4);
+      opacity: 1;
+    }
+
+    .mk-hotel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #090d16;
+      color: #fbbf24;
+      font-weight: 900;
+      font-size: 13px;
+      border-radius: 50%;
+      border: 3px solid #fbbf24;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Leaflet Popup 美化（100% 实色背景防透字） */
+    .leaflet-popup { z-index: 1200 !important; }
+    .leaflet-popup-content-wrapper {
+      background: #0f172a !important;
+      opacity: 1 !important;
+      color: #f8fafc !important;
+      border: 1.5px solid rgba(148, 163, 184, 0.35) !important;
+      border-radius: 12px !important;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65) !important;
+    }
+    .leaflet-popup-tip { background: #0f172a !important; }
+    .leaflet-popup-close-button { color: #94a3b8 !important; font-size: 18px !important; padding: 6px 8px !important; }
+    .leaflet-popup-content { margin: 12px 14px; min-width: 240px; max-width: 300px; }
+    .pop-title { font-size: 14px; font-weight: 700; margin-bottom: 2px; color: #fff; }
+    .pop-meta { font-size: 11px; color: #94a3b8; margin-bottom: 7px; }
+    .pop-desc { font-size: 12px; line-height: 1.55; color: #dbe4f0; margin-bottom: 10px; }
+    .pop-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pop-btn {
+      display: inline-block;
+      background: #f8fafc;
+      color: #090d16 !important;
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 6px;
+    }
+    .pop-btn:hover { background: #e2e8f0; }
+
+    /* 暗色底图 CSS 滤镜 */
+    .dark-tiles .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(92%) saturate(85%);
+    }
+
+    /* 专题弹窗 Modal */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(5px);
+      z-index: 2000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-mask.open { display: flex; }
+    .modal-box {
+      background: #0f172a;
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 900px;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+    .modal-head {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #111622;
+    }
+    .modal-head h3 { font-size: 15px; font-weight: 700; color: #fff; }
+    .modal-close {
+      background: transparent;
+      border: 1px solid var(--border-strong);
+      color: #cbd5e1;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .modal-close:hover { background: #1e293b; color: #fff; }
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: #cbd5e1;
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+    .info-card {
+      background: #171e2e;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .info-card h4 { font-size: 13px; color: #f8fafc; margin-bottom: 6px; }
+    .info-card ul { padding-left: 16px; }
+    .info-card li { margin-bottom: 4px; font-size: 12px; }
+
+    .alert-box {
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 12.2px;
+    }
+    .alert-success { background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.32); color: #a7f3d0; }
+    .alert-info { background: rgba(56, 189, 248, 0.11); border: 1px solid rgba(56, 189, 248, 0.3); color: #bae6fd; }
+
+    table.guide-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 6px 0 12px;
+      font-size: 12px;
+    }
+    table.guide-table th, table.guide-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 8px 9px;
+      text-align: left;
+      vertical-align: middle;
+    }
+    table.guide-table th {
+      color: #94a3b8;
+      font-weight: 600;
+      font-size: 11px;
+      background: #141a29;
+      white-space: nowrap;
+    }
+    table.guide-table td:first-child { white-space: nowrap; }
+    table.guide-table tr:hover td { background: rgba(255, 255, 255, 0.03); }
+
+    .tbl-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .tbl-loc-btn {
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.14);
+      color: #fde68a;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .tbl-loc-btn:hover { background: #f59e0b; color: #090d16; }
+    .tbl-gmap {
+      color: #7dd3fc;
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 6px;
+    }
+    .tbl-gmap:hover { text-decoration: underline; }
+
+    /* 「可删」特殊标记样式（克制清晰，替代双版本切换） */
+    .opt-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      color: #fca5a5;
+      border: 1px dashed rgba(248, 113, 113, 0.55);
+      background: rgba(248, 113, 113, 0.08);
+      padding: 0 5px;
+      border-radius: 4px;
+      margin-left: 5px;
+      vertical-align: 1px;
+      line-height: 15px;
+    }
+
+    /* 富士山详情大弹窗 & 官方截图画廊 */
+    .modal-box.wide { max-width: 1040px; }
+    .fuji-section-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin: 16px 0 8px;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--border);
+    }
+    .fuji-annotated-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 8px 0 14px;
+    }
+    .fuji-img-card {
+      background: #141a29;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: zoom-in;
+      transition: border-color 0.15s ease;
+    }
+    .fuji-img-card:hover { border-color: #38bdf8; }
+    .fuji-img-card img {
+      width: 100%;
+      height: 360px;
+      object-fit: contain;
+      background: #0b0f17;
+      display: block;
+    }
+    .fuji-img-cap {
+      padding: 7px 10px;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+    }
+    .fuji-detail-block {
+      background: #141a29;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 16px;
+      align-items: start;
+    }
+    .fuji-detail-text {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .fuji-detail-head {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fuji-detail-head h4 { font-size: 14px; color: #fff; }
+    .fuji-price-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 2px 8px;
+      border-radius: 6px;
+      display: inline-block;
+      width: fit-content;
+    }
+    .fuji-detail-block .fuji-img-card img {
+      width: 100%;
+      height: auto;
+      max-height: 360px;
+      object-fit: contain;
+      background: #0b0f17;
+    }
+    @media (max-width: 760px) {
+      .fuji-detail-block { grid-template-columns: 1fr; }
+    }
+
+    .plat-badge {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    .plat-klook { background: rgba(249, 115, 22, 0.18); color: #fdba74; }
+    .plat-shenyou { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    .rank-top { color: #fda4af; font-weight: 700; }
+
+    /* 全屏图片灯箱 */
+    .lightbox-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.9);
+      z-index: 3000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      cursor: zoom-out;
+    }
+    .lightbox-mask.open { display: flex; }
+    .lightbox-mask img {
+      max-width: 94vw;
+      max-height: 92vh;
+      border-radius: 10px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
+    }
+
+    @media (max-width: 720px) {
+      .fuji-annotated-grid { grid-template-columns: 1fr; }
+    }
+
+    .mobile-toggle { display: none; }
+
+    @media (max-width: 1100px) {
+      .topbar { height: auto; flex-wrap: wrap; padding: 8px 12px; gap: 8px; }
+      .top-controls { width: 100%; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+      .top-controls::-webkit-scrollbar { display: none; }
+    }
+    @media (max-width: 900px) {
+      .sidebar {
+        position: absolute;
+        left: 0; top: 0; bottom: 0;
+        width: 86vw;
+        max-width: 380px;
+        box-shadow: var(--shadow);
+        z-index: 800;
+      }
+      .sidebar.collapsed { transform: translateX(-100%); pointer-events: none; }
+      .mobile-toggle { display: inline-flex; }
+      .map-legend { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 顶部导航 -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-title">2027 东京八日行程</div>
+      <div class="brand-sub">1/31–2/7 · 宿三之轮</div>
+    </div>
+
+    <div class="top-controls">
+      <button class="action-btn mobile-toggle" id="btnToggleSidebar">日程</button>
+
+      <button class="action-btn highlight" onclick="openModal('hokkaido')">1/30 旭川美瑛详情</button>
+      <button class="action-btn highlight" onclick="openModal('fuji')">富士山一日游详情</button>
+      <button class="action-btn highlight" onclick="openModal('disney')">2/6 迪士尼避坑</button>
+      <button class="action-btn" onclick="openModal('swap')">时间安排表</button>
+      <button class="action-btn" onclick="openModal('prep')">抢票交通</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 左侧日程面板 -->
+    <aside class="sidebar" id="sidebar">
+      <div class="day-tabs" id="dayTabs"></div>
+
+      <div class="filter-bar" id="filterBar">
+        <button class="chip active" data-filter="all">全部</button>
+        <button class="chip" data-filter="food">餐饮</button>
+        <button class="chip" data-filter="optional">可删集合</button>
+      </div>
+
+      <div class="itinerary-scroll" id="itineraryList"></div>
+    </aside>
+
+    <!-- 右侧交互地图 -->
+    <section class="map-wrap">
+      <div id="map"></div>
+      <div class="edge-hints-layer" id="edgeHints"></div>
+
+      <div class="map-float-top">
+        <button class="map-pill active" id="tileGsi" onclick="switchTile('gsi')">地图</button>
+        <button class="map-pill" id="tileSat" onclick="switchTile('sat')">卫星</button>
+        <button class="map-pill" onclick="fitCurrentView()">复位</button>
+      </div>
+
+      <div class="map-legend">
+        <span class="legend-item"><span class="leg-hotel"></span>三之轮酒店</span>
+        <span class="legend-item"><span class="leg-sight"></span>景点顺序</span>
+        <span class="legend-item"><span class="leg-food"></span>餐饮</span>
+        <span class="legend-item"><span class="del-circle" style="margin-left:0;width:14px;height:14px;font-size:8.5px;">删</span>可按体力省略</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- 专题弹窗 Modal -->
+  <div class="modal-mask" id="modalMask" onclick="if(event.target===this) closeModal()">
+    <div class="modal-box" id="modalBox">
+      <div class="modal-head">
+        <h3 id="modalTitle">专题攻略</h3>
+        <button class="modal-close" onclick="closeModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- 全屏图片灯箱 -->
+  <div class="lightbox-mask" id="lightboxMask" onclick="closeLightbox()">
+    <img id="lightboxImg" src="" alt="官方截图放大预览" />
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <script>
+    // =========================================================================
+    // 核心结构化数据：2027年1月31日(周日) — 2月7日(周日)
+    // 所有坐标均为精准 WGS-84，涵盖用户收藏夹全部东京/近郊点位 + 精选平价补全
+    // =========================================================================
+
+    const HOTEL = {
+      id: "hotel-minowa",
+      name: "plat hostel keikyu minowa forest",
+      jpName: "東京都台東区竜泉3-39-5（三之轮站步行约5分钟）",
+      lat: 35.7248,
+      lng: 139.7934,
+      type: "hotel",
+      source: "saved",
+      desc: "7晚固定基地！步行5分钟到日比谷线「三之轮站」，一线直达上野(4分)、秋叶原(7分)、银座(18分)、皇居日比谷(20分)、东京塔神谷町(25分)、惠比寿(35分)；步行15分钟即达浅草寺！"
+    };
+
+    const DAYS = [
+      {
+        id: "all",
+        short: "总览",
+        date: "1/31–2/7",
+        weekday: "8日全图",
+        color: "#38bdf8",
+        lockType: "overview",
+        lockLabel: "全行程总览",
+        title: "2027 东京 8 天双人自由行总览（2天锁定 + 4天随天气自由互换）",
+        transit: "核心枢纽：日比谷线三之轮站 + 京成Skyliner（上野/日暮里）",
+        sunset: "2月初东京日落约 17:08 – 17:14",
+        noteEfficient: "单一路线总览：带红色圆圈「删」标记的点位累了可直接省略；点击筛选栏可单独查看餐饮或可删集合。",
+        noteRelaxed: "🌿 <strong>松弛精选版</strong>：每天 09:30–10:00 出门（迪士尼/富士山日除外），砍掉绕路与过度堆叠点位，每晚留出充裕逛街与吃肉喝酒时间，体感更舒服。"
+      },
+      {
+        id: "d1",
+        short: "Day 1",
+        date: "1/31",
+        weekday: "周日",
+        color: "#f97316",
+        lockType: "transit",
+        lockLabel: "🛬 落地半天",
+        title: "抵达东京 → 三之轮放行李 → 浅草夜景 & 烤肉开局",
+        transit: "成田T1 → 京成Skyliner(36分到日暮里 / 41分到京成上野) → 日比谷线2站到三之轮",
+        sunset: "17:07 日落 · 傍晚正好亮灯",
+        noteEfficient: "13:50落地约15:00出关，16:40到酒店放行李。第一晚零跨区折腾，直接玩酒店旁边的<strong>浅草+晴空塔片区</strong>，登免费8F展望台、拍夜间无人的浅草寺，高效版再沿隅田川步道桥近拍晴空塔夜景！",
+        noteRelaxed: "落地放好行李后悠闲步行/公交去浅草，登浅草文化观光中心8F远眺晴空塔、逛夜色雷门浅草寺，吃顿爽快的烤肉或炸牛排后早点回酒店休整，为后面几天攒体力。"
+      },
+      {
+        id: "d2",
+        short: "Day 2",
+        date: "2/1",
+        weekday: "周一",
+        color: "#0ea5e9",
+        lockType: "flex",
+        lockLabel: "🔄 优先晴天互换",
+        title: "富士山 & 河口湖一日游（报团）→ 晚上新宿或东京站干饭",
+        transit: "三之轮→东京站(约20分) 或 新宿西口(约35分) 集合上大巴",
+        sunset: "17:08 日落 · 约18:30回到东京市区",
+        noteEfficient: "⚡ <strong>高度依赖晴天！</strong>出发前2天查「富士見予報」，若2/1阴天直接与 Day 4 或 Day 6 互换！报团覆盖新仓山浅间公园+河口湖大石公园+忍野八海，晚上回新宿/东京站解散直接吃收藏拉面或牛舌。",
+        noteRelaxed: "⚡ <strong>可与 Day 4 / Day 6 随时对调</strong>。报团上车睡觉、下车拍照，不自己折腾换乘。回市区解散后就在集合站旁吃一碗热腾腾的拉面或牛舌定食，直接坐地铁回三之轮。"
+      },
+      {
+        id: "d3",
+        short: "Day 3",
+        date: "2/2",
+        weekday: "周二",
+        color: "#ec4899",
+        lockType: "lock",
+        lockLabel: "锁定日①",
+        title: "原宿 → 表参道 → 涩谷（Parco / SKY日落 / 宫下公园）",
+        transit: "三之轮→霞关换千代田线直达明治神宫前(约35分)；晚上惠比寿乘日比谷线直达酒店",
+        sunset: "17:09 日落 · 必抢 Shibuya Sky 16:00/16:20场",
+        noteEfficient: "<strong>专注西南潮流线（不绕去新宿）</strong>：上午明治神宫+原宿猫街+表参道，下午涩谷 Parco 6F JOJO/任天堂，16:20 登涩谷 SKY 看日落夜景，晚上逛十字路口与宫下公园、吃烧肉缘。",
+        noteRelaxed: "<strong>专注涩谷片区不赶场</strong>：10:00 原宿表参道开逛，下午深度刷 Parco 6F，16:20 登涩谷 SKY 看落日，晚饭吃烧肉缘或惠比寿拉面，日比谷线一线回酒店。"
+      },
+      {
+        id: "d4",
+        short: "Day 4",
+        date: "2/3",
+        weekday: "周三",
+        color: "#a855f7",
+        lockType: "flex",
+        lockLabel: "🔄 可与富士山互换",
+        title: "皇居(江户城) → 银座 → 东京塔 & 芝公园 → 台场海滨夜景",
+        transit: "全程日比谷线向南串联！三之轮→日比谷(20分)→银座→神谷町(东京塔)→新桥换海鸥线直达台场",
+        sunset: "17:10 日落 · 17:15后搭无人海鸥线跨彩虹大桥看台场夜景绝美！",
+        noteEfficient: "日比谷线黄金纵贯线！上午皇居+东京站红砖广场，中午银座逛街吃和牛汉堡肉/乌冬，下午15:00芝公园+东京塔拍照，傍晚坐海鸥线第一排进台场：自由女神像夜景+1:1独角兽高达整点变形+台场晚餐！",
+        noteRelaxed: "砍掉清晨早赶，10:00从东京站/皇居外苑拍完照散步至银座吃午饭逛旗舰店，15:30去芝公园和东京塔拍黄昏大片，傍晚坐海鸥线去台场吹海风、看独角兽高达灯光秀、在商场轻松吃天丼或拉面。"
+      },
+      {
+        id: "d5",
+        short: "Day 5",
+        date: "2/4",
+        weekday: "周四",
+        color: "#14b8a6",
+        lockType: "flex",
+        lockLabel: "🔄 优先晴天互换",
+        title: "镰仓 & 江之岛自由行（古都 + 江之电 + 七里滨 + 太平洋日落）",
+        transit: "三之轮→上野(4分)→JR上野东京线直达大船/藤泽或镰仓(约1小时)，岛内搭复古江之电",
+        sunset: "17:11 日落 · 晴天在七里滨和江之岛能隔海遥望雪顶富士山！",
+        noteEfficient: "选第二个大晴天出发！上午镰仓小町通+鹤冈八幡宫，中午吃和彩八仓海鲜丼，下午乘江之电打卡镰仓高校前平交道→七里滨海滩 & Windera海景咖啡→登江之岛吃章鱼仙贝、在鱼见亭/稚儿之渊看海面落日！",
+        noteRelaxed: "放弃早起赶神社，直接坐到镰仓站逛小町通吃午饭，午后坐江之电慢悠悠停靠镰仓高校前和七里滨，在收藏的 Windera Cafe 喝杯海景咖啡晒太阳，15:30上江之岛吃章鱼仙贝看夕阳后坐倒挂单轨返程。"
+      },
+      {
+        id: "d6",
+        short: "Day 6",
+        date: "2/5",
+        weekday: "周五",
+        color: "#eab308",
+        lockType: "flex",
+        lockLabel: "避开迪士尼早闭",
+        title: "晴空塔 → 神田明神 & 秋叶原 → 新宿全景（都厅 / 步道桥 / 歌舞伎町）",
+        transit: "三之轮→日比谷线直达秋叶原(7分) → JR中央/总武线直达新宿(15分)",
+        sunset: "17:12 日落 · 避开 2/5 迪士尼 18:30 包场闭园，新宿景点全部集中在本晚",
+        noteEfficient: "<strong>零重复 · 东到西全景日</strong>：上午晴空塔登塔+神田明神，中午至下午刷透秋叶原二次元，16:40 到西新宿看东京都厅45F免费落日与光雕秀→新都心步道桥→吃漫画猪排→逛歌舞伎町与思出横丁！",
+        noteRelaxed: "自然醒直奔秋叶原深度逛手办与复古游戏，16:40 转场西新宿看东京都厅免费日落展望与新都心步道桥，晚上大口吃肉+逛歌舞伎町与堂吉诃德补货。"
+      },
+      {
+        id: "d7",
+        short: "Day 7",
+        date: "2/6",
+        weekday: "周六·大年初一",
+        color: "#f43f5e",
+        lockType: "lock",
+        lockLabel: "🔒 锁定日②·唯一大秀日",
+        title: "东京迪士尼海洋全天（刺激项目 + DPA + Believe!复演首日）",
+        transit: "三之轮→日比谷线到八丁堀(17分)→站内换JR京叶线直达舞滨(13分)→迪士尼单轨，全程约40分",
+        sunset: "09:00–21:00满血运营 · 惊魂古塔Level 13加强版 + 25周年巡游 + 夜间大秀复演！",
+        noteEfficient: "🔥 <strong>全行程唯一能看到《Believe!》夜间大秀的日子！</strong>07:45排队入园→秒买冰雪奇缘DPA+免费抽印第安纳琼斯PP→直冲惊魂古塔Level 13加强版→再刷愤怒双神/彼得潘/翱翔→晚上看25周年投影+Believe!大秀！注意地心探险(1/8-3/8)检修。",
+        noteRelaxed: "🌿 <strong>DPA省力玩法</strong>：08:30左右入园不卷早排，直接靠买 2–3 张 DPA 轻松拿下「惊魂古塔 Level 13」「彼得潘/冰雪奇缘」「翱翔」，中间从容看白天25周年海上巡游、吃烟熏烤肉，晚上惬意欣赏复演首日《Believe!》！"
+      },
+      {
+        id: "d8",
+        short: "Day 8",
+        date: "2/7",
+        weekday: "周日",
+        color: "#10b981",
+        lockType: "transit",
+        lockLabel: "🛫 返程半天",
+        title: "退房存行李于京成上野 → 上野公园 & 东京大学 → Skyliner直达成田T1",
+        transit: "三之轮→上野(4分存箱) → 17:40 京成Skyliner(41分) → 18:21抵成田T1（21:35起飞）",
+        sunset: "留足3小时15分钟退税+托运+免税扫货，零赶机焦虑",
+        noteEfficient: "09:30退房坐2站到京成上野把箱子直接存进站内储物柜→上午逛上野恩赐公园+步行打卡东京大学（赤门/安田讲堂/东大食堂）→下午阿美横丁+多庆屋免税扫尾+吃鸭to葱拉面→17:20取箱原地上Skyliner直奔T1！",
+        noteRelaxed: "10:00退房把箱子存京成上野→慢悠悠逛上野公园和东京大学赤门拍校园照→中午在阿美横丁吃鸭to葱拉面或肉的大山→下午逛多庆屋/买伴手礼，17:30轻松上Skyliner，18:20抵达机场从容退税登机。"
+      }
+    ];
+
+    // 所有行程点位数据（mode: 'both' | 'efficient'）
+    const STOPS = [
+      // ==================== DAY 1 (1/31 周日) ====================
+      {
+        id: "d1-nrt", day: "d1", order: 1, mode: "both", period: "下午抵京 · 交通",
+        time: "13:50–16:30", name: "成田国际机场 T1 → 京成 Skyliner",
+        jpName: "成田空港第1ターミナル → 日暮里/京成上野",
+        lat: 35.7647, lng: 140.3863, type: "transit", source: "new",
+        budget: "约 2,580 日元（Skyliner）",
+        desc: "13:50 落地 T1，取完行李过关后在 B1F 买京成 Skyliner（可提前在携程/Klook买电子票扫二维码换票），36分钟直达日暮里或41分钟直达京成上野，转日比谷线2站到三之轮站，约16:40到酒店放行李。"
+      },
+      {
+        id: "d1-asakusa-view", day: "d1", order: 2, mode: "both", period: "傍晚夜景 · 浅草",
+        time: "17:30–18:10", name: "浅草文化观光中心 8F 免费展望台",
+        jpName: "浅草文化観光センター 展望テラス（开至22:00）",
+        lat: 35.7107, lng: 139.7966, type: "sight", source: "saved",
+        budget: "免费",
+        desc: "⭐ 你的原收藏点！隈研吾设计的地标建筑，免费直上8楼露台，正对雷门仲见世通全景，还能同时拍到亮灯的东京晴空塔与金色啤酒泡沫大楼，落地第一晚就能拍出大片！"
+      },
+      {
+        id: "d1-sensoji", day: "d1", order: 3, mode: "both", period: "傍晚夜景 · 浅草",
+        time: "18:15–19:00", name: "浅草寺 & 雷门（夜间点灯）",
+        jpName: "浅草寺・雷門",
+        lat: 35.7148, lng: 139.7967, type: "sight", source: "new",
+        budget: "免费",
+        desc: "白天的浅草寺人山人海，但晚上18点后游客锐减、五重塔与本堂暖色点灯绝美！从浅草文化观光中心过马路即达，拍完几乎零路人的雷门大片，去吃晚餐刚刚好。"
+      },
+      {
+        id: "d1-yakiniku-king", day: "d1", order: 4, mode: "both", period: "晚餐 · 浅草",
+        time: "19:15–20:45", name: "Yakiniku King 浅草 ROX 店（烤肉自助）",
+        jpName: "焼肉きんぐ 浅草ROX店（ROX 2G 4F）",
+        lat: 35.7124, lng: 139.7929, type: "food", source: "saved",
+        budget: "约 3,500–4,200 日元/人（约170–200 RMB）",
+        desc: "⭐ 你的原收藏点！核实精准地址就在浅草 ROX 4楼！选「きんぐコース」100分钟平板点单畅吃四大名物厚切牛排/壶渍牛肋，两位男生落地第一晚大口吃肉超满足！建议用 EPARK 提前线上取号或错峰。"
+      },
+      {
+        id: "d1-gyukatsu-asakusa", day: "d1", order: 5, mode: "both", period: "晚餐备选 · 浅草",
+        time: "19:15 备选", name: "浅草炸牛排（浅草牛かつ）",
+        jpName: "浅草牛かつ（雷门斜对面）",
+        lat: 35.7109, lng: 139.7962, type: "food", source: "new",
+        budget: "约 2,000–2,600 日元/人（约100–130 RMB）",
+        desc: "✨ 若第一晚不想吃撑自助，强烈推荐这家就在雷门对面的排队名店（晚上排队比中午短很多）：外酥里嫩三成熟炸牛排在个人小石板上现烤，配山药泥麦饭绝赞！"
+      },
+      {
+        id: "d1-skytree-night", day: "d1", order: 6, mode: "efficient", period: "夜游延伸 · 隅田川",
+        time: "21:00–21:45", name: "隅田川步道桥 & 东京晴空塔夜景",
+        jpName: "すみだリバーウォーク / 東京スカイツリー",
+        lat: 35.7101, lng: 139.8107, type: "sight", source: "saved",
+        budget: "沿河散步免费（登塔放Day 6白天）",
+        desc: "⭐ 你的原收藏点（高效版专属）！吃完烤肉从浅草沿着「隅田川步道桥」散步15分钟消食，一路在河面与桥下仰拍全亮灯的634米晴空塔，之后坐地铁或散步回酒店。"
+      },
+
+      // ==================== DAY 2 (2/1 周一 · 可互换晴天日) ====================
+      {
+        id: "d2-arakurayama", day: "d2", order: 1, mode: "both", period: "上午 · 富士山报团",
+        time: "08:00–11:30", name: "新仓山浅间公园（忠灵塔+富士山经典机位）",
+        jpName: "新倉山浅間公園（富士山一日游核心）",
+        lat: 35.5012, lng: 138.8014, type: "sight", source: "new",
+        budget: "一日游团费约 280–400 RMB/人（含大巴）",
+        desc: "✨ 富士山一日游最经典的五重塔同框雪顶富士山机位！2月初富士山积雪最厚、冬季空气通透度全年最高，爬398级台阶登顶非常震撼。集合点可选东京站或新宿西口。"
+      },
+      {
+        id: "d2-kawaguchiko", day: "d2", order: 2, mode: "both", period: "中午—下午 · 河口湖",
+        time: "12:00–14:30", name: "河口湖 & 大石公园",
+        jpName: "河口湖・大石公園",
+        lat: 35.5228, lng: 138.7458, type: "sight", source: "saved",
+        budget: "免费 · 周边午餐约 1,500 日元（不动茶屋馎饦面）",
+        desc: "⭐ 你的原收藏点！河口湖北岸绝佳无遮挡正面看富士山与湖面倒影（逆富士），冬季天气晴朗时清晰度爆表。午餐可在河口湖吃当地名物「馎饦味增粗面（ほうとう不動）」，约1,300日元暖身管饱。"
+      },
+      {
+        id: "d2-oshino", day: "d2", order: 3, mode: "both", period: "下午 · 富士山报团",
+        time: "15:00–16:15", name: "忍野八海 / 日川时计店（天梯小镇）",
+        jpName: "忍野八海",
+        lat: 35.4601, lng: 138.8328, type: "sight", source: "new",
+        budget: "免费 · 小吃约 500–800 日元",
+        desc: "✨ 常规精品小团必含点位：富士山融雪形成的八眼清澈涌泉古村，可顺便吃现烤草饼、豆腐与烤香鱼；随后约16:30乘大巴返程，18:30左右回到东京站或新宿解散。"
+      },
+      {
+        id: "d2-negishi", day: "d2", order: 4, mode: "both", period: "晚餐 · 新宿解散推荐",
+        time: "19:00–20:15", name: "Negishi 牛舌 新宿东口店",
+        jpName: "牛たん とろろ 麦めし ねぎし 新宿東口店",
+        lat: 35.6926, lng: 139.7021, type: "food", source: "saved",
+        budget: "约 1,900–2,600 日元/人（约95–130 RMB）",
+        desc: "⭐ 你的原收藏点！核实位于新宿3-25-10 B1F，无需预约、翻台快！招牌「白たん厚切り（厚切白牛舌）」配山药泥、无限续碗的麦饭和牛尾汤，富士山吹完一天冷风回来吃太治愈了！"
+      },
+      {
+        id: "d2-ichiran", day: "d2", order: 5, mode: "efficient", period: "夜宵/备选 · 新宿",
+        time: "20:30 备选", name: "一兰拉面 新宿中央东口店（或东京站六厘舍）",
+        jpName: "一蘭 新宿中央東口店",
+        lat: 35.6907, lng: 139.7026, type: "food", source: "saved",
+        budget: "约 1,100–1,600 日元/人（约55–80 RMB）",
+        desc: "⭐ 你的原收藏点！如果你选新宿解散想快速吃顿热面直接回酒店，一兰是最稳的保底选择；如果大巴在东京站解散，则直接去东京站一番街吃「六厘舍」浓郁鱼介沾面（约1,200日元）！"
+      },
+
+      // ==================== DAY 3 (2/2 周二 · 锁定日① Shibuya Sky) ====================
+      {
+        id: "d3-meiji", day: "d3", order: 1, mode: "efficient", period: "上午 · 原宿",
+        time: "09:15–10:15", name: "明治神宫",
+        jpName: "明治神宮",
+        lat: 35.6764, lng: 139.6993, type: "sight", source: "new",
+        budget: "免费",
+        desc: "✨ 高效版上午开胃菜！紧邻原宿站，穿过巨型原木鸟居与都市参天森林，早晨清幽舒爽，逛完正好原宿和表参道的潮牌店10:30–11:00开门营业，时间无缝衔接！"
+      },
+      {
+        id: "d3-harajuku", day: "d3", order: 2, mode: "both", period: "上午 · 原宿",
+        time: "10:30–11:30", name: "原宿（竹下通 & 里原宿猫街）",
+        jpName: "原宿・キャットストリート",
+        lat: 35.6716, lng: 139.7031, type: "sight", source: "saved",
+        budget: "自由逛街",
+        desc: "⭐ 你的原收藏点！建议跳过过于游客化的竹下通小店，重点逛「里原宿 & 猫街（Cat Street）」，聚集了 Supreme、Stüssy、BAPE、Carhartt WIP、Vintage 中古球鞋店，两个男生超级好逛！"
+      },
+      {
+        id: "d3-omotesando", day: "d3", order: 3, mode: "both", period: "中午 · 表参道",
+        time: "11:30–13:15", name: "表参道（Omote-Sando Ave）",
+        jpName: "表参道",
+        lat: 35.6669, lng: 139.7089, type: "sight", source: "saved",
+        budget: "午餐周边约 1,500–2,200 日元",
+        desc: "⭐ 你的原收藏点！建筑大师云集的林荫大道，一路往涩谷方向步行逛 Kith Tokyo、表参道 Hills、东急广场镜面入口。午餐推荐表参道巷内「舞泉炸猪排（まい泉 青山本店）」午市约1,600日元或汉堡店 Luke's Lobster。"
+      },
+      {
+        id: "d3-parco", day: "d3", order: 4, mode: "both", period: "下午 · 涩谷二次元",
+        time: "13:30–15:40", name: "Shibuya Parco & 6F THE★JOJO WORLD TOKYO",
+        jpName: "渋谷PARCO（6F JOJO WORLD / Nintendo / Pokémon / CAPCOM）",
+        lat: 35.6620, lng: 139.6987, type: "sight", source: "saved",
+        budget: "免费入场 · 周边自选",
+        desc: "⭐ 你的双原收藏点合体！涩谷 Parco 6楼堪称东京最强二次元楼层：既有你专门收藏的「THE★JOJO WORLD TOKYO」主题店，隔壁就是 Nintendo TOKYO 任天堂旗舰店、宝可梦中心、卡普空、JUMP SHOP，一栋楼刷爽！"
+      },
+      {
+        id: "d3-shibuya-sky", day: "d3", order: 5, mode: "both", period: "日落黄金档 · 涩谷 🔒",
+        time: "16:20–18:00", name: "Shibuya Sky（涩谷天空展望台 · 下午日落场）",
+        jpName: "SHIBUYA SKY（渋谷スクランブルスクエア 46F）",
+        lat: 35.6584, lng: 139.7022, type: "sight", source: "saved",
+        budget: "约 2,700–3,400 日元（需提前4周抢票！）",
+        desc: "⭐ 锁定核心！2027年2月2日日落为 17:09，务必在提前4周（约1月5日23:00北京时间）准时抢 16:00 或 16:20 场次！46楼360°露天顶层一次拍全：落日富士山远景 + 蓝调魔幻时刻 + 涩谷十字路口璀璨夜景！"
+      },
+      {
+        id: "d3-yakiniku-en", day: "d3", order: 6, mode: "both", period: "晚餐 · 涩谷",
+        time: "18:30–20:00", name: "烤内脏烧肉 缘 涩谷店（A5和牛）",
+        jpName: "ホルモン焼肉 縁 渋谷店（道玄坂2-16-1）",
+        lat: 35.6589, lng: 139.6967, type: "food", source: "saved",
+        budget: "约 4,500–5,800 日元/人（约220–280 RMB）",
+        desc: "⭐ 你的原收藏点！就在道玄坂，从 Shibuya Sky 步行6分钟即达！主打超高性价比 A5 黑毛和牛与招牌厚切牛舌/壶渍牛肠，单点或选 5,800 日元畅吃套餐都在预算上限内，爽感拉满！"
+      },
+      {
+        id: "d3-takahashi", day: "d3", order: 7, mode: "both", period: "晚餐平价备选 · 惠比寿",
+        time: "18:30 备选", name: "Ramen Takahashi 惠比寿店（烤飞鱼盐拉面）",
+        jpName: "焼きあご塩らー麺 たかはし 恵比寿店",
+        lat: 35.6476, lng: 139.7094, type: "food", source: "saved",
+        budget: "约 1,100–1,400 日元/人（约55–70 RMB）",
+        desc: "⭐ 你的原收藏点！如果不吃烧肉想吃清爽平价一餐，从涩谷坐JR山手线1站到惠比寿（仅2分钟），炭烤飞鱼高汤鲜掉眉毛，吃完坐日比谷线从惠比寿一车直达三之轮酒店！"
+      },
+      {
+        id: "d3-miyashita", day: "d3", order: 8, mode: "both", period: "夜晚 · 涩谷逛街",
+        time: "18:10–20:30", name: "涩谷十字路口 & 宫下公园（MIYASHITA PARK）",
+        jpName: "渋谷スクランブル交差点・MIYASHITA PARK",
+        lat: 35.6620, lng: 139.7019, type: "sight", source: "new",
+        budget: "免费逛街",
+        desc: "从 Shibuya Sky 下来正值华灯初上，穿过世界最繁忙的涩谷全向十字路口，顺逛涩谷 LOFT、Tower Records 与融合屋顶公园+潮牌店+横丁酒馆的「宫下公园」，完整把涩谷夜色玩透，不急着赶场去新宿。"
+      },
+
+      // ==================== DAY 4 (2/3 周三 · 可互换日 B) ====================
+      {
+        id: "d4-imperial", day: "d4", order: 1, mode: "both", period: "上午 · 皇居/东京站",
+        time: "09:30–11:15", name: "皇居（江户城二重桥 & 东御苑）+ 东京站丸之内",
+        jpName: "皇居・江戸城跡・東京駅丸の内",
+        lat: 35.6852, lng: 139.7528, type: "sight", source: "saved",
+        budget: "免费（注：东御苑周一/周五闭园，周三正常开放！）",
+        desc: "⭐ 你的双原收藏点！从三之轮坐日比谷线20分钟直达日比谷站。先看江户城石垣护城河与二重桥，穿过宽阔的行幸通直望对称感爆棚的「东京站丸之内红砖站舍」，高效版可顺逛东京站一番街动漫店。"
+      },
+      {
+        id: "d4-tokyo-sta", day: "d4", order: 2, mode: "efficient", period: "上午 · 东京站",
+        time: "11:15–11:50", name: "东京站（丸之内站舍 & 动漫一番街）",
+        jpName: "東京駅一番街",
+        lat: 35.6812, lng: 139.7671, type: "sight", source: "saved",
+        budget: "免费",
+        desc: "⭐ 你的原收藏点！打卡百年红砖车站，地下一番街汇聚了奥特曼、龙珠、吉伊卡哇、皮卡丘等官方角色店，以及东京拉面街。"
+      },
+      {
+        id: "d4-ginza", day: "d4", order: 3, mode: "both", period: "中午—下午 · 银座",
+        time: "12:00–14:45", name: "银座核心商圈（中央通 / 12层优衣库 / 伊东屋 / 乐天免税）",
+        jpName: "銀座四丁目・中央通り",
+        lat: 35.6712, lng: 139.7650, type: "sight", source: "new",
+        budget: "逛街购物免税",
+        desc: "✨ 东京精致度最高的商业区：打卡和光百货钟楼、12层 Uniqlo 旗舰店（顶楼咖啡厅很平价）、GINZA SIX、无印良品世界旗舰店与百年文具店伊东屋。"
+      },
+      {
+        id: "d4-rangetsu", day: "d4", order: 4, mode: "both", period: "午餐 · 银座平价名店",
+        time: "12:15–13:15", name: "RANGETSU of TOKYO 银座店（午市和牛汉堡肉）",
+        jpName: "銀座ランゲツ（银座3-5-8）",
+        lat: 35.6736, lng: 139.7664, type: "food", source: "new",
+        budget: "午餐约 1,400–1,800 日元/人（约70–90 RMB）",
+        desc: "✨ 完美避开银座高价坑！70年黑毛和牛老店，午市推出的富士山溶岩烤黑毛和牛汉堡肉定食只要1500日元左右，肉汁丰沛且免预约！(若提前约到也可吃你收藏的 Rare Tendon Ginza Mitsuyoshi 天丼，约2,800日元)。"
+      },
+      {
+        id: "d4-udon-shimbashi", day: "d4", order: 5, mode: "both", period: "午餐备选 · 西新桥乌冬",
+        time: "12:30 备选", name: "西新桥第2双葉ビル周边乌冬（Udon Oniyanma 新桥店）",
+        jpName: "おにやんま 新橋店 / 第2双葉ビル付近",
+        lat: 35.6681, lng: 139.7529, type: "food", source: "saved",
+        budget: "约 600–900 日元/人（约30–45 RMB）",
+        desc: "⭐ 破解你的收藏坐标「第2双葉ビル（西新桥）」！就在银座往东京塔的顺路节点新桥/西新桥，附近立食神级赞岐乌冬「おにやんま（Oniyanma）」和「はし田本店」面条极劲道、炸鸡天妇罗一绝，不到50元吃撑！"
+      },
+      {
+        id: "d4-shiba-tower", day: "d4", order: 6, mode: "both", period: "下午 · 芝公园/东京塔",
+        time: "15:10–16:40", name: "芝公园（4号地）& 东京铁塔",
+        jpName: "芝公園・東京タワー",
+        lat: 35.6586, lng: 139.7454, type: "sight", source: "saved",
+        budget: "外观免费（登Main Deck约1,500日元）",
+        desc: "⭐ 你的双原收藏点！从银座坐日比谷线到神谷町，先去芝公园4号地长椅拍草坪+东京塔全景，再去增上寺与塔下网红「赤羽桥地下停车场楼梯口」拍经典仰角大片，16:40左右正好趁黄昏出发去台场！"
+      },
+      {
+        id: "d4-odaiba-park", day: "d4", order: 7, mode: "both", period: "傍晚夜景 · 台场补全 ✨",
+        time: "17:15–18:30", name: "海鸥线跨海 → 台场海滨公园（自由女神像+彩虹大桥夜景）",
+        jpName: "お台場海浜公園・自由の女神像",
+        lat: 35.6279, lng: 139.7718, type: "sight", source: "new",
+        budget: "海鸥线约 330 日元 · 公园免费",
+        desc: "✨ 为你补全台场必收藏点①！从新桥站抢坐无人驾驶「百合海鸥号」车头第一排，17:15日落刚亮灯时大回环跨过彩虹大桥，下车在台场海滨公园自由女神像处一眼收齐「自由女神+彩虹大桥+东京塔」三件套绝美夜景！"
+      },
+      {
+        id: "d4-divercity", day: "d4", order: 8, mode: "both", period: "晚上 · 台场补全 ✨",
+        time: "18:30–20:30", name: "DiverCity Tokyo Plaza（1:1 实大独角兽高达立像）",
+        jpName: "実物大ユニコーンガンダム立像（ダイバーシティ東京）",
+        lat: 35.6251, lng: 139.7755, type: "sight", source: "new",
+        budget: "免费观赏 · 7F高达基地自选购物",
+        desc: "✨ 为你补全台场必收藏点②！男生必看！近20米高的 1:1 独角兽高达每晚 19:00 / 19:30 / 20:00 / 20:30 有声光变形秀（红光毁灭模式帅炸！），楼上 7F 还有全东京最大「THE GUNDAM BASE」模型旗舰店！"
+      },
+      {
+        id: "d4-kaneko-odaiba", day: "d4", order: 9, mode: "both", period: "晚餐 · 台场高性价比",
+        time: "19:15–20:15", name: "金子半之助 DiverCity 店 / 东京拉面国技馆 舞",
+        jpName: "金子半之助 ダイバーシティ東京店（2F） / AQUA CITY 5F",
+        lat: 35.6255, lng: 139.7750, type: "food", source: "new",
+        budget: "约 1,200–1,600 日元/人（约60–80 RMB）",
+        desc: "✨ 为你补全台场必吃具体店名！就在高达广场旁 DiverCity 2楼，几乎不用像日本桥总店排2小时队，1,400日元吃到满碗酥脆大虾穴子天丼！想吃拉面可步行3分钟去隔壁 AQUA CITY 5F「东京拉面国技馆 舞」集合6大名店；想看海景松饼则去 DECKS 3F「bills 台场」(约2,500日元)。"
+      },
+
+      // ==================== DAY 5 (2/4 周四 · 优先晴天互换日) ====================
+      {
+        id: "d5-komachi", day: "d5", order: 1, mode: "both", period: "上午 · 镰仓古都",
+        time: "09:45–11:15", name: "镰仓小町通 & 鹤冈八幡宫",
+        jpName: "鎌倉小町通り・鶴岡八幡宮",
+        lat: 35.3218, lng: 139.5528, type: "sight", source: "new",
+        budget: "免费 · 街边小吃约 500–800 日元",
+        desc: "✨ 三之轮→上野转JR直达镰仓（约1小时10分）。逛古色古香的小町通（抹茶冰激凌、镰仓半月饼、现炸咖喱面包），高效版走到尽头参拜幕府名社鹤冈八幡宫；松弛版逛完小町通直接吃午饭搭江之电。"
+      },
+      {
+        id: "d5-hachikura", day: "d5", order: 2, mode: "both", period: "午餐 · 镰仓",
+        time: "11:30–12:30", name: "和彩八仓 小町通店（湘南熟吻仔鱼丼/海鲜定食）",
+        jpName: "和彩八倉 小町通り店（镰仓市小町2-7-28 2F）",
+        lat: 35.3214, lng: 139.5522, type: "food", source: "new",
+        budget: "约 2,000–2,800 日元/人（约100–140 RMB）",
+        desc: "✨ 镰仓口碑极高的日式海鲜定食名店！⚠️ 季节知识贴士：1月1日–3月10日为湘南「生吻仔鱼」禁渔期，但同样鲜嫩的「釜揚げしらす丼（熟吻仔鱼盖饭）」配三崎港吞拿鱼刺身定食非常好吃！"
+      },
+      {
+        id: "d5-kokomae", day: "d5", order: 3, mode: "both", period: "下午 · 江之电海岸",
+        time: "13:15–14:00", name: "镰仓高校前站（灌篮高手经典平交道）",
+        jpName: "鎌倉高校前駅 踏切",
+        lat: 35.3067, lng: 139.5005, type: "sight", source: "new",
+        budget: "江之电车费约 260 日元",
+        desc: "✨ 乘复古绿皮「江之电」贴海行驶！在镰仓高校前下车，打卡绿皮电车、碧蓝相模湾与铁路道口同框的青春名场面（注意文明拍照不占机动车道）。"
+      },
+      {
+        id: "d5-shichirigahama", day: "d5", order: 4, mode: "both", period: "下午 · 七里滨海滩",
+        time: "14:15–15:30", name: "七里滨海滩 & Windera Cafe 海景下午茶",
+        jpName: "七里ヶ浜海岸 / Windera Cafe Shichirigahama",
+        lat: 35.3064, lng: 139.5110, type: "food", source: "saved",
+        budget: "咖啡甜品/简餐约 1,200–2,000 日元/人",
+        desc: "⭐ 你的双原收藏点！从镰仓高校前沿海岸线漫步10分钟即达七里滨海滩，直接坐进你收藏的「Windera Cafe Shichirigahama」海景窗边/露台，喝杯饮品看冲浪少年与远处海平面上的富士山！"
+      },
+      {
+        id: "d5-enoshima", day: "d5", order: 5, mode: "both", period: "下午—日落 · 江之岛",
+        time: "15:45–17:30", name: "江之岛（朝日本店章鱼仙贝 → 江岛神社 → 鱼见亭/稚儿之渊日落）",
+        jpName: "江の島・あさひ本店・魚見亭（藤泽市江之岛2-5-7）",
+        lat: 35.2998, lng: 139.4803, type: "sight", source: "saved",
+        budget: "章鱼仙贝 500日元 · 鱼见亭晚餐约 2,200日元",
+        desc: "⭐ 你的原收藏点！走过江之岛弁天桥，在仲见世通买「朝日本店」500日元现压整只巨型章鱼仙贝，一路登顶穿过江岛神社（可买扶梯省腿力），在百年悬崖老店「鱼见亭」吃海鲜丼或到稚儿之渊看 17:11 太平洋夕阳与富士山剪影！回程体验倒挂式「湘南单轨电车」到大船转JR直达上野。"
+      },
+      {
+        id: "d5-tsukuchu", day: "d5", order: 6, mode: "efficient", period: "夜宵备选 · 田端/三之轮",
+        time: "20:00 备选", name: "佃忠 田端银座店（下町关东煮老店）",
+        jpName: "佃忠 田端銀座店",
+        lat: 35.7366, lng: 139.7606, type: "food", source: "saved",
+        budget: "约 800–1,200 日元/人（约40–60 RMB）",
+        desc: "⭐ 你的原收藏点！离三之轮不远的本地下町关东煮铺子（注意傍晚约18:30–19:00较早打烊，若回程早或在市区日早归可顺路去买一袋热乎乎的萝卜竹轮回酒店配啤酒！）。"
+      },
+
+      // ==================== DAY 6 (2/5 周五 · 避开迪士尼早闭园) ====================
+      {
+        id: "d6-skytree-day", day: "d6", order: 1, mode: "efficient", period: "上午 · 晴空塔",
+        time: "09:15–10:45", name: "东京晴空塔（白天登塔）& 晴空街道",
+        jpName: "東京スカイツリー・東京ソラマチ",
+        lat: 35.7101, lng: 139.8107, type: "sight", source: "saved",
+        budget: "登塔约 2,100–2,400 日元",
+        desc: "原收藏点（高效版专属，松弛版睡到自然醒直奔秋叶原）！上午晴空塔光线顺光、冬季大概率远眺富士山，楼下晴空街道还有宝可梦中心晴空塔店与 JUMP SHOP。"
+      },
+      {
+        id: "d6-kanda", day: "d6", order: 2, mode: "efficient", period: "上午 · 神田/秋叶原",
+        time: "11:00–11:40", name: "神田明神（秋叶原二次元祈福神社）",
+        jpName: "神田明神",
+        lat: 35.7020, lng: 139.7679, type: "sight", source: "new",
+        budget: "免费",
+        desc: "距秋叶原电器街步行仅 6 分钟的 1300 年名社，也是东京最著名的动漫/IT 守护神社，挂满画功惊人的二次元痛绘马，还有 IT 情报安全御守，非常适合顺路打卡。"
+      },
+      {
+        id: "d6-akihabara", day: "d6", order: 3, mode: "both", period: "中午—下午 · 秋叶原",
+        time: "11:45–16:15", name: "秋叶原电器街（无线电会馆 / 骏河屋 / Yodobashi / Super Potato）",
+        jpName: "秋葉原電気街",
+        lat: 35.6984, lng: 139.7713, type: "sight", source: "saved",
+        budget: "免税购物自选",
+        desc: "原收藏点！从三之轮坐日比谷线 7 分钟直达。核心逛法：出站先冲「无线电会馆（10层手办/卡牌）」，再逛「骏河屋 / Mandarake 中古手办」、「Animate」、「Super Potato 复古游戏店」与「Yodobashi-Akiba」。"
+      },
+      {
+        id: "d6-marugo", day: "d6", order: 4, mode: "both", period: "午餐 · 秋叶原",
+        time: "12:15–13:15", name: "丸五炸猪排（とんかつ丸五）/ Roast Beef 大野",
+        jpName: "とんかつ丸五（外神田1-8-14） / ローストビーフ大野 秋葉原店",
+        lat: 35.6972, lng: 139.7702, type: "food", source: "new",
+        budget: "约 ¥1,800–2,400/人",
+        desc: "秋叶原两大肉食顶流任选：①「丸五炸猪排」常年百名店特厚粉嫩猪排（约2,300日元）；②不想久排选「Roast Beef 大野」黑毛和牛烤牛肉盖饭（约1,800日元）或「九州じゃんがら」豚骨拉面（1,100日元）。"
+      },
+      {
+        id: "d6-tocho", day: "d6", order: 5, mode: "both", period: "傍晚 · 西新宿",
+        time: "16:40–17:40", name: "东京都厅 45F 免费展望台 & 外墙光雕投影秀",
+        jpName: "東京都庁 展望室 / TOKYO Night & Light",
+        lat: 35.6896, lng: 139.6917, type: "sight", source: "new",
+        budget: "免费",
+        desc: "从秋叶原坐 JR 15 分钟到新宿西口，正赶上 17:12 日落！免费直上 202 米 45F 俯瞰西新宿摩天楼群与落日余晖，下楼后 17:30 起都厅外墙每半小时上演吉尼斯世界纪录巨幅投影秀。"
+      },
+      {
+        id: "d6-bridge", day: "d6", order: 6, mode: "both", period: "夜晚 · 新宿西口机位",
+        time: "17:45–18:10", name: "新都心步道桥（新宿出片点位）",
+        jpName: "新都心歩道橋",
+        lat: 35.6929, lng: 139.6952, type: "sight", source: "saved",
+        budget: "免费",
+        desc: "原收藏点（独家安排在本晚，不再重复）！从东京都厅步行 5 分钟即达，新宿西口经典高架天桥机位，天刚暗下来蓝调车轨+摩天楼纵深感最强，拍完步行 4 分钟即达西新宿 Mallory 猪排！"
+      },
+      {
+        id: "d6-mallory", day: "d6", order: 7, mode: "both", period: "晚餐 · 西新宿",
+        time: "18:20–19:30", name: "Mallory Pork Steak 西新宿店（超厚漫画猪排）",
+        jpName: "マロリーポークステーキ 西新宿店（新宿Grand Tower B1F）",
+        lat: 35.6961, lng: 139.6912, type: "food", source: "saved",
+        budget: "约 ¥1,400–2,200/人",
+        desc: "原收藏点！从新都心步道桥步行 5 分钟即达。低温慢煮巨无霸厚切猪排（高尾山270g约1,290日元、富士山450g约1,890日元），外焦里嫩性价比封神。"
+      },
+      {
+        id: "d6-momo-motomura", day: "d6", order: 8, mode: "both", period: "晚餐备选 · 新宿东口",
+        time: "18:30 备选", name: "Momo Paradise 寿喜烧自助 / 炸牛排本村 新宿ALTA后店",
+        jpName: "モーモーパラダイス 新宿東口 / 牛かつもと村 新宿アルタ裏店",
+        lat: 35.6932, lng: 139.7015, type: "food", source: "saved",
+        budget: "炸牛排 ¥2,200 · 寿喜烧 ¥4,000",
+        desc: "已破译你的精准坐标点——「牛かつもと村 新宿ALTA后店」，步行 2 分钟就是你收藏的「Momo Paradise 新宿东口店（国产牛寿喜烧自助）」，想吃火锅或炸牛排任选。"
+      },
+      {
+        id: "d6-shinjuku-night", day: "d6", order: 9, mode: "both", period: "夜晚 · 新宿东口",
+        time: "19:45–21:30", name: "歌舞伎町（哥斯拉头 / 3D巨猫）& 思出横丁 / 堂吉诃德",
+        jpName: "歌舞伎町・思い出横丁・ドン・キホーテ新宿店",
+        lat: 35.6948, lng: 139.7019, type: "sight", source: "saved",
+        budget: "免费逛街",
+        desc: "原收藏点（独家安排在本晚，零重复）！穿过铁道下昭和风烤串小巷「思出横丁」，打卡新宿东口 3D 裸眼巨猫、歌舞伎町一番街与格拉斯丽哥斯拉头，顺便在 24 小时堂吉诃德补货药妆零食。"
+      },
+
+      // ==================== DAY 7 (2/6 周六 · 锁定日② 迪士尼海洋) ====================
+      {
+        id: "d7-tds", day: "d7", order: 1, mode: "both", period: "全天 · 东京迪士尼海洋 🔒",
+        time: "08:00–21:15", name: "东京迪士尼海洋（刺激项目 + DPA + Believe! 复演首日）",
+        jpName: "東京ディズニーシー（25周年 Sparkling Jubilee）",
+        lat: 35.6267, lng: 139.8851, type: "sight", source: "saved",
+        budget: "门票约 9,400–10,900日元 + DPA 2,000日元/项",
+        desc: "⭐ 全行程唯一锁定日！官方核实：2/1–2/4《Believe!》停演，2/5 18:30包场闭园，唯有2/6(周六)完整上演《Believe!》+ 25周年巡游 + 冬季限定「惊魂古塔 Level 13 加强惊悚版」！必刷：惊魂古塔Level 13、印第安纳琼斯(刚重开)、愤怒双神、彼得潘、冰雪奇缘、翱翔。⚠️ 地心探险之旅(1/8-3/8)检修关闭。"
+      },
+      {
+        id: "d7-tds-food", day: "d7", order: 2, mode: "both", period: "园内平价推荐餐",
+        time: "12:30 / 17:30", name: "Yucatan Base Camp Grill（烟熏烤肉）& Casbah 咖喱",
+        jpName: "ユカタン・ベースキャンプ・グリル / カスバ・フードコート",
+        lat: 35.6238, lng: 139.8832, type: "food", source: "new",
+        budget: "约 1,500–2,000 日元/人（约75–100 RMB）",
+        desc: "✨ 迪士尼海洋里性价比最高、肉量最足且不用预约的餐厅！位于失落河三角洲（紧邻印第安纳琼斯和愤怒双神），主打烟熏烤猪肉/烤鸡肉饭配沙拉饮品；另外阿拉伯海岸的 Casbah 现烤馕咖喱只要1,400日元，强烈建议用官方 App Mobile Order 手机提前点餐免排队！"
+      },
+
+      // ==================== DAY 8 (2/7 周日 · 返程半天) ====================
+      {
+        id: "d8-keisei-ueno", day: "d8", order: 1, mode: "both", period: "上午 · 退房存行李",
+        time: "09:40–10:10", name: "京成上野站（寄放全部行李箱 · 返程零回头路）",
+        jpName: "京成上野駅 コインロッカー / 手荷物預かり",
+        lat: 35.7116, lng: 139.7740, type: "transit", source: "new",
+        budget: "大号寄存柜约 800–1,000 日元/箱",
+        desc: "✨ 动线神设计！酒店退房后坐日比谷线2站（仅4分钟）直接到上野，把大箱子存进「京成上野站」大型行李柜或人工寄存处。彻底空手逛一天，下午17:20回来取箱直接下楼坐 Skyliner，一秒冤枉路不走！"
+      },
+      {
+        id: "d8-ueno-park", day: "d8", order: 2, mode: "both", period: "上午 · 上野公园",
+        time: "10:15–11:15", name: "上野恩赐公园（清水观音堂 / 上野东照宫）",
+        jpName: "上野恩賜公園",
+        lat: 35.7148, lng: 139.7734, type: "sight", source: "saved",
+        budget: "免费",
+        desc: "⭐ 你的原收藏点！从京成上野站出门即入园！冬日阳光下散步极舒服，穿过不忍池、清水观音堂、上野东照宫金色社殿，顺着池之端一路步行12分钟无缝衔接东京大学！"
+      },
+      {
+        id: "d8-utokyo", day: "d8", order: 3, mode: "both", period: "中午 · 东京大学",
+        time: "11:25–12:45", name: "东京大学 本乡校区（赤门 / 安田讲堂 / 中央食堂）",
+        jpName: "東京大学 本郷キャンパス（赤門・安田講堂）",
+        lat: 35.7126, lng: 139.7620, type: "sight", source: "saved",
+        budget: "免费入校（东大食堂午餐仅 600–800 日元！）",
+        desc: "⭐ 你的原收藏点！打卡日本最高学府的百年朱红「赤门」、经典哥特风「安田讲堂」与三四郎池；周日中央食堂若开放可体验 600 日元超平价学餐，或在安田讲堂地下买东大限定周边！"
+      },
+      {
+        id: "d8-kamoto", day: "d8", order: 4, mode: "both", period: "午餐 · 上野排队神店",
+        time: "13:00–14:00", name: "らーめん 鴨to葱 上野御徒町本店（鸭肉大葱拉面）",
+        jpName: "らーめん 鴨to葱 上野御徒町本店（台东区上野6-4-15）",
+        lat: 35.7082, lng: 139.7745, type: "food", source: "new",
+        budget: "约 1,100–1,400 日元/人（约55–70 RMB）",
+        desc: "✨ 返程前在东京吃的最后一碗灵魂拉面！只用鸭肉、大葱和水熬制的清澈鲜甜高汤，可选两种时令烤葱，配粉嫩低温鸭胸肉和亲子丼，翻台极快！备选：隔壁「肉的大山」站着吃200日元现炸和牛可乐饼+1000日元牛排饭！"
+      },
+      {
+        id: "d8-ameyoko", day: "d8", order: 5, mode: "both", period: "下午 · 最后扫货",
+        time: "14:15–17:00", name: "阿美横丁 & 多庆屋（Takeya 紫色免税大楼）",
+        jpName: "アメヤ横丁・多慶屋 TAKEYA1",
+        lat: 35.7073, lng: 139.7764, type: "sight", source: "new",
+        budget: "免税购物扫尾",
+        desc: "✨ 东京公认性价比最高的扫货终极站！在「多庆屋（御徒町紫色大楼）」和「阿美横丁」的 OS Drug / 二木果子一次性买齐药妆、零食、伴手礼并免税封装，随后17:15回京成上野站取行李塞进箱子！"
+      },
+      {
+        id: "d8-return-nrt", day: "d8", order: 6, mode: "both", period: "傍晚 · 去机场退税",
+        time: "17:40–21:35", name: "17:40 Skyliner → 18:21 抵成田 T1（21:35 航班）",
+        jpName: "京成スカイライナー → 成田空港第1ターミナル",
+        lat: 35.7647, lng: 140.3863, type: "transit", source: "new",
+        budget: "约 2,580 日元",
+        desc: "17:40 从京成上野上车，18:21 准时抵达成田 T1（距 21:35 起飞整整 3 小时 14 分钟）。先办值机托运，出关前刷护照完成免税记录核验，进禁区逛 Fa-So-La 免税店买白色恋人/Royce生巧/清酒，从容返程！"
+      }
+    ];
+
+    // =========================================================================
+    // 状态管理与地图初始化
+    // =========================================================================
+    let currentDay = "all";
+    let currentMode = "efficient"; // 'efficient' | 'relaxed'
+    let currentFilter = "all";     // 'all' | 'sight' | 'food' | 'saved' | 'new'
+    let selectedStopId = null;
+
+    const map = L.map("map", {
+      center: [35.688, 139.755],
+      zoom: 12,
+      zoomControl: false
+    });
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+
+    // 多底图源（全部实测本地 file:// 空 Referer 直接返回 HTTP 200，免 Key 零 403，日本区域精准 WGS-84）
+    const tileLayers = {
+      gsi: L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: "&copy; 国土地理院 (GSI Japan Pale)"
+      }),
+      gsistd: L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: "&copy; 国土地理院 (GSI Japan Std)"
+      }),
+      esri: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "&copy; Esri World Street Map"
+      }),
+      google: L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&hl=zh-CN&x={x}&y={y}&z={z}", {
+        maxZoom: 20,
+        subdomains: "0123",
+        attribution: "&copy; Google Maps"
+      }),
+      dark: L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {
+        maxZoom: 18,
+        attribution: "&copy; 国土地理院 (暗色夜景模式)"
+      }),
+      sat: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "&copy; Esri World Imagery"
+      })
+    };
+
+    let activeTileKey = "gsi";
+    let activeTile = tileLayers.gsi.addTo(map);
+    let tileErrorCount = 0;
+
+    // 自动容错回退
+    const fallbackOrder = ["gsi", "sat"];
+    Object.entries(tileLayers).forEach(([key, layer]) => {
+      layer.on("tileerror", () => {
+        if (key !== activeTileKey) return;
+        tileErrorCount++;
+        if (tileErrorCount >= 4) {
+          tileErrorCount = 0;
+          const nextIdx = (fallbackOrder.indexOf(key) + 1) % fallbackOrder.length;
+          const nextKey = fallbackOrder[nextIdx];
+          if (nextKey && nextKey !== key) switchTile(nextKey);
+        }
+      });
+    });
+
+    function switchTile(name) {
+      if (!tileLayers[name]) return;
+      if (activeTile) map.removeLayer(activeTile);
+      tileErrorCount = 0;
+      activeTileKey = name;
+      activeTile = tileLayers[name].addTo(map);
+      document.querySelectorAll(".map-float-top .map-pill").forEach(btn => btn.classList.remove("active"));
+      const idMap = { gsi: "tileGsi", sat: "tileSat" };
+      const btn = idMap[name] ? document.getElementById(idMap[name]) : null;
+      if (btn) btn.classList.add("active");
+    }
+
+    // 窄屏初始收起侧栏，避免遮挡地图；窗口跨越 900px 断点时同步自适应
+    let wasNarrowViewport = window.innerWidth <= 900;
+    if (wasNarrowViewport) {
+      document.getElementById("sidebar").classList.add("collapsed");
+    }
+    function syncResponsiveSidebar() {
+      const isNarrow = window.innerWidth <= 900;
+      if (isNarrow !== wasNarrowViewport) {
+        wasNarrowViewport = isNarrow;
+        document.getElementById("sidebar").classList.toggle("collapsed", isNarrow);
+      }
+    }
+    window.addEventListener("resize", syncResponsiveSidebar);
+
+    const markerLayer = L.layerGroup().addTo(map);
+    const routeLayer = L.layerGroup().addTo(map);
+    const markerIndex = new Map();
+
+    // 生成 Google Maps 精准跳转链接
+    function buildGmapsUrl(item) {
+      const q = encodeURIComponent(item.name + " " + (item.jpName || ""));
+      return `https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lng}`;
+    }
+
+    function getDayMeta(dayId) {
+      return DAYS.find(d => d.id === dayId) || DAYS[0];
+    }
+
+    function getVisibleStops() {
+      return STOPS.filter(s => {
+        if (currentDay !== "all" && s.day !== currentDay) return false;
+        if (currentFilter === "sight" && s.type !== "sight" && s.type !== "transit") return false;
+        if (currentFilter === "food" && s.type !== "food") return false;
+        if (currentFilter === "saved" && s.source !== "saved") return false;
+        if (currentFilter === "optional" && s.mode !== "efficient") return false;
+        if (currentFilter === "core" && s.mode === "efficient") return false;
+        return true;
+      });
+    }
+
+    // 渲染日期标签：极简线条
+    function renderDayTabs() {
+      const container = document.getElementById("dayTabs");
+      container.innerHTML = DAYS.map(d => `
+        <button class="day-tab ${d.id === currentDay ? "active" : ""}"
+                style="--tab-color:${d.color}"
+                onclick="selectDay('${d.id}')">
+          <span class="day-tab-top">
+            <span>${d.id === "all" ? "总览" : d.short.replace("Day ", "D")}</span>
+            ${d.lockType === "lock" ? `<span class="lock-pip" title="锁定日"></span>` : ""}
+          </span>
+          <span class="day-tab-sub">${d.id === "all" ? "8天" : d.date}</span>
+        </button>
+      `).join("");
+    }
+
+    let tempFoodPopupMarker = null;
+
+    // 渲染地图标记与路线（景点白底黑字高对比置顶；餐饮 15px 精致小标不挡景点）
+    function renderMap(shouldFit = true) {
+      markerLayer.clearLayers();
+      routeLayer.clearLayers();
+      markerIndex.clear();
+      tempFoodPopupMarker = null;
+
+      // 1. 酒店基地
+      const hotelIcon = L.divIcon({
+        className: "",
+        html: `<div class="mk-hotel" style="width:26px;height:26px;">H</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
+      });
+      const hotelMarker = L.marker([HOTEL.lat, HOTEL.lng], { icon: hotelIcon, zIndexOffset: 900 })
+        .bindPopup(`
+          <div class="pop-title">${HOTEL.name}</div>
+          <div class="pop-meta">7晚固定基地 · 三之轮站步行 5 分钟</div>
+          <div class="pop-desc">${HOTEL.desc}</div>
+          <div class="pop-actions">
+            <a class="pop-btn" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(HOTEL.name)}" target="_blank" rel="noopener">Google Maps 导航 ↗</a>
+          </div>
+        `)
+        .addTo(markerLayer);
+      markerIndex.set(HOTEL.id, hotelMarker);
+
+      const stops = getVisibleStops();
+      const boundsPoints = [[HOTEL.lat, HOTEL.lng]];
+
+      // 2. 路线连线（只连主线景点）
+      const daysToDraw = currentDay === "all" ? DAYS.filter(d => d.id !== "all").map(d => d.id) : [currentDay];
+      daysToDraw.forEach(dId => {
+        const dayMeta = getDayMeta(dId);
+        let lineStops = stops.filter(s => s.day === dId && s.type !== "food");
+        if (lineStops.length === 0) lineStops = stops.filter(s => s.day === dId);
+        if (currentDay !== "all" && lineStops.length > 0) {
+          const coords = [[HOTEL.lat, HOTEL.lng], ...lineStops.map(s => [s.lat, s.lng])];
+          L.polyline(coords, {
+            color: dayMeta.color,
+            weight: 3,
+            opacity: 0.85,
+            dashArray: dId === "d2" || dId === "d5" ? "7, 7" : null
+          }).addTo(routeLayer);
+        } else if (currentDay === "all" && lineStops.length > 1) {
+          const coords = lineStops.filter(s => s.lng < 140.1 && s.lng > 139.3).map(s => [s.lat, s.lng]);
+          if (coords.length > 1) {
+            L.polyline(coords, {
+              color: dayMeta.color,
+              weight: 2,
+              opacity: 0.45,
+              dashArray: "4, 6"
+            }).addTo(routeLayer);
+          }
+        }
+      });
+
+      // 计算单日景点连续序号（排除餐饮，让序号 1,2,3... 绝对连续清晰）
+      const sightSeqMap = new Map();
+      daysToDraw.forEach(dId => {
+        let seq = 1;
+        stops.filter(s => s.day === dId && s.type !== "food").forEach(s => {
+          sightSeqMap.set(s.id, seq++);
+        });
+      });
+
+      // 3. 绘制点位标记
+      stops.forEach(s => {
+        const dayMeta = getDayMeta(s.day);
+        const isFood = s.type === "food";
+        const isTransit = s.type === "transit";
+        let icon, zOffset;
+
+        if (isFood) {
+          // 餐饮缩小为 15px 精致小标，层级低于景点，绝不挡景点序号
+          const size = currentDay === "all" ? 13 : 16;
+          icon = L.divIcon({
+            className: "",
+            html: `<div class="mk-food" style="width:${size}px;height:${size}px;font-size:${size === 13 ? "8px" : "9px"};">餐</div>`,
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2]
+          });
+          zOffset = 100;
+        } else if (isTransit) {
+          icon = L.divIcon({
+            className: "",
+            html: `<div class="mk-transit" style="width:22px;height:22px;">站</div>`,
+            iconSize: [22, 22],
+            iconAnchor: [11, 11]
+          });
+          zOffset = 420;
+        } else {
+          // 景点：白底黑字 + 3px 彩色外框，超高对比度，置顶不遮挡
+          const size = currentDay === "all" ? 21 : 25;
+          const label = currentDay === "all" ? s.day.replace("d", "D") : sightSeqMap.get(s.id);
+          icon = L.divIcon({
+            className: "",
+            html: `<div class="mk-sight" style="width:${size}px;height:${size}px;--mk-color:${dayMeta.color};font-size:${currentDay === "all" ? "9.5px" : "12px"};">${label}</div>`,
+            iconSize: [size, size],
+            iconAnchor: [size / 2, size / 2]
+          });
+          zOffset = 520;
+        }
+
+        const gmapQuery = encodeURIComponent(s.jpName ? s.jpName.split("（")[0] : s.name);
+        const popupHtml = `
+          <div class="pop-title">${s.name}${s.source === "saved" ? ` <span style="color:#fbbf24;">★</span>` : ""}</div>
+          <div class="pop-meta">${dayMeta.short} · ${s.time}${s.budget ? ` · ${s.budget}` : ""}</div>
+          <div class="pop-desc">${s.desc}</div>
+          <div class="pop-actions">
+            <a class="pop-btn" href="https://www.google.com/maps/search/?api=1&query=${gmapQuery}" target="_blank" rel="noopener">Google Maps 导航 ↗</a>
+          </div>
+        `;
+
+        const marker = L.marker([s.lat, s.lng], { icon, zIndexOffset: zOffset })
+          .bindPopup(popupHtml, { maxWidth: 300 })
+          .on("click", () => highlightCard(s.id))
+          .addTo(markerLayer);
+
+        markerIndex.set(s.id, marker);
+
+        if (currentDay !== "all") {
+          boundsPoints.push([s.lat, s.lng]);
+        } else if (s.lat > 35.58 && s.lat < 35.76 && s.lng > 139.65 && s.lng < 139.92) {
+          boundsPoints.push([s.lat, s.lng]);
+        }
+      });
+
+      if (shouldFit && boundsPoints.length > 0) {
+        if (currentDay === "all") {
+          map.flyTo([35.682, 139.772], 12, { duration: 0.6 });
+        } else {
+          map.fitBounds(L.latLngBounds(boundsPoints), { padding: [46, 46], maxZoom: 14 });
+        }
+      }
+      setTimeout(updateEdgeHints, 120);
+    }
+
+    // 地图边缘「精准射线交点小圆点预告」：用屏幕像素几何射线求视口四边精确交点，方向 100% 准确
+    function updateEdgeHints() {
+      const layer = document.getElementById("edgeHints");
+      if (!layer) return;
+      const bounds = map.getBounds();
+      const size = map.getSize();
+      const W = size.x, H = size.y;
+      if (W < 80 || H < 80) return;
+
+      const stops = getVisibleStops();
+      const offscreen = stops.filter(s => !bounds.contains([s.lat, s.lng]));
+      if (offscreen.length === 0) {
+        layer.innerHTML = "";
+        return;
+      }
+
+      // 按地理集群聚合，避免同方向堆叠多个点
+      const groups = new Map();
+      offscreen.forEach(s => {
+        let key, shortTag, label, color;
+        if (s.day === "d2" && s.lng < 139.2) {
+          key = "fuji"; shortTag = "D2"; label = "D2 富士山·河口湖"; color = getDayMeta("d2").color;
+        } else if (s.day === "d5" && s.lat < 35.42) {
+          key = "kamakura"; shortTag = "D5"; label = "D5 镰仓·江之岛"; color = getDayMeta("d5").color;
+        } else if (s.lng > 140.1) {
+          key = "nrt"; shortTag = "机"; label = "成田机场 T1"; color = "#10b981";
+        } else {
+          const dm = getDayMeta(s.day);
+          key = s.day; shortTag = dm.short.replace("Day ", "D"); label = `${shortTag} ${dm.date}`; color = dm.color;
+        }
+        if (!groups.has(key)) {
+          groups.set(key, { key, shortTag, label, color, pts: [] });
+        }
+        groups.get(key).pts.push([s.lat, s.lng]);
+      });
+
+      const cx = W / 2, cy = H / 2;
+      const pad = 16;
+      const minX = pad, maxX = W - pad, minY = pad, maxY = H - pad;
+      const placed = [];
+
+      groups.forEach(g => {
+        const avgLat = g.pts.reduce((a, p) => a + p[0], 0) / g.pts.length;
+        const avgLng = g.pts.reduce((a, p) => a + p[1], 0) / g.pts.length;
+        const pt = map.latLngToContainerPoint([avgLat, avgLng]);
+        const dx = pt.x - cx;
+        const dy = pt.y - cy;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+
+        // 射线 (cx, cy) + t*(dx, dy) 与内缩视口四边的最小正交点 t
+        let tMin = Infinity;
+        let side = "right";
+        if (dx < 0) {
+          const t = (minX - cx) / dx;
+          if (t > 0 && t < tMin) { tMin = t; side = "left"; }
+        } else if (dx > 0) {
+          const t = (maxX - cx) / dx;
+          if (t > 0 && t < tMin) { tMin = t; side = "right"; }
+        }
+        if (dy < 0) {
+          const t = (minY - cy) / dy;
+          if (t > 0 && t < tMin) { tMin = t; side = "top"; }
+        } else if (dy > 0) {
+          const t = (maxY - cy) / dy;
+          if (t > 0 && t < tMin) { tMin = t; side = "bottom"; }
+        }
+
+        let ix = Math.max(minX, Math.min(maxX, cx + dx * tMin));
+        let iy = Math.max(minY, Math.min(maxY, cy + dy * tMin));
+
+        // 避开右下缩放按钮、左下地图图例和右上底图按钮
+        if (side === "right" && iy > H - 96) iy = H - 96;
+        if (side === "right" && iy < 56) iy = 56;
+        if (side === "bottom" && ix < 280) { ix = Math.max(minX, ix); iy = H - 56; }
+        if (side === "bottom" && ix > W - 64) ix = W - 64;
+
+        // 防两圆点重叠微调
+        placed.forEach(p => {
+          if (Math.hypot(p.ix - ix, p.iy - iy) < 26) {
+            if (side === "left" || side === "right") iy = Math.min(maxY - 24, iy + 28);
+            else ix = Math.min(maxX - 24, ix + 28);
+          }
+        });
+        placed.push({ ...g, ix, iy, side });
+      });
+
+      layer.innerHTML = placed.map(g => `
+        <button class="edge-dot-btn side-${g.side}"
+                style="left:${g.ix.toFixed(1)}px;top:${g.iy.toFixed(1)}px;--hint-color:${g.color}"
+                title="${g.label}（点击定位）"
+                onclick='flyToEdgeGroup(${JSON.stringify(g.pts)})'>
+          <span>${g.shortTag}</span>
+          <span class="edge-dot-tip">${g.label} (${g.pts.length})</span>
+        </button>
+      `).join("");
+    }
+
+    function flyToEdgeGroup(pts) {
+      if (!pts || pts.length === 0) return;
+      if (pts.length === 1) {
+        map.flyTo(pts[0], 13, { duration: 0.65 });
+      } else {
+        map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 13 });
+      }
+    }
+
+    map.on("moveend zoomend", updateEdgeHints);
+
+    // 渲染左侧日程列表（大画布包一天 + 独立圆角小画布包每个景点 + 红圈「删」标记）
+    function renderItinerary() {
+      const container = document.getElementById("itineraryList");
+      const dayMeta = getDayMeta(currentDay);
+      const stops = getVisibleStops();
+
+      const statusCls = dayMeta.lockType === "lock" ? "is-lock" : dayMeta.lockType === "flex" ? "is-flex" : "";
+      const cleanStatus = dayMeta.lockLabel.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, "").trim();
+
+      let html = `
+        <div class="day-summary">
+          <div class="day-summary-header">
+            <h2>${dayMeta.title}</h2>
+            <span class="day-status ${statusCls}">${cleanStatus}</span>
+          </div>
+          <div class="day-note">${dayMeta.noteEfficient}</div>
+        </div>
+      `;
+
+      if (currentDay === "all" && currentFilter === "all") {
+        html += `
+          <div class="day-canvas" style="--day-color:#f59e0b">
+            <div class="stop-row" style="margin-bottom:2px;" onclick="focusStop('${HOTEL.id}')">
+              <div class="stop-badge hotel">H</div>
+              <div class="stop-body">
+                <div class="stop-head">
+                  <div class="stop-name">${HOTEL.name}<span class="saved-star">★</span></div>
+                  <div class="stop-right">三之轮 5m</div>
+                </div>
+                <div class="stop-sub">7晚固定基地 · 日比谷线直达上野/秋叶原/银座/东京塔</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (stops.length === 0) {
+        html += `<div class="day-note" style="text-align:center;padding:24px;">当前筛选下暂无点位</div>`;
+        container.innerHTML = html;
+        return;
+      }
+
+      // 为主线景点生成连续序号
+      const sightSeq = new Map();
+      const dayCounter = {};
+      stops.forEach(s => {
+        if (s.type !== "food") {
+          dayCounter[s.day] = (dayCounter[s.day] || 0) + 1;
+          sightSeq.set(s.id, dayCounter[s.day]);
+        }
+      });
+
+      // 按天分大画布渲染
+      const dayGroups = [];
+      const dayMap = new Map();
+      stops.forEach(s => {
+        if (!dayMap.has(s.day)) {
+          const arr = [];
+          dayMap.set(s.day, arr);
+          dayGroups.push({ dayId: s.day, items: arr });
+        }
+        dayMap.get(s.day).push(s);
+      });
+
+      dayGroups.forEach(g => {
+        const dMeta = getDayMeta(g.dayId);
+        const dStatus = dMeta.lockLabel.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, "").trim();
+        html += `<div class="day-canvas" style="--day-color:${dMeta.color}">`;
+        if (currentDay === "all") {
+          html += `
+            <div class="day-canvas-head" onclick="selectDay('${dMeta.id}')">
+              <div class="day-canvas-title">
+                <span class="day-canvas-dot"></span>
+                <span>${dMeta.short.replace("Day ", "D")} · ${dMeta.date} ${dMeta.weekday}</span>
+              </div>
+              <span class="day-canvas-sub">${dStatus} ›</span>
+            </div>
+          `;
+        }
+
+        let lastPeriod = "";
+        g.items.forEach(s => {
+          if (currentDay !== "all") {
+            const p = s.period.replace(/\s*[🔒✨]/gu, "");
+            if (p !== lastPeriod) {
+              html += `<div class="period-header">${p}</div>`;
+              lastPeriod = p;
+            }
+          }
+
+          const isFood = s.type === "food";
+          const isTransit = s.type === "transit";
+          const isOpt = s.mode === "efficient";
+          const badgeCls = isFood ? "food" : isTransit ? "transit" : "sight";
+          const badgeTxt = isFood ? "餐" : isTransit ? "站" : sightSeq.get(s.id);
+          const rowCls = [
+            "stop-row",
+            isFood ? "is-food" : "",
+            selectedStopId === s.id ? "selected" : ""
+          ].filter(Boolean).join(" ");
+          const shortSub = s.budget ? s.budget : (s.jpName ? s.jpName.split("（")[0] : "");
+
+          html += `
+            <div class="${rowCls}" id="card-${s.id}" onclick="focusStop('${s.id}')">
+              <div class="stop-badge ${badgeCls}" style="--day-color:${dMeta.color}">${badgeTxt}</div>
+              <div class="stop-body">
+                <div class="stop-head">
+                  <div class="stop-name">${s.name}${s.source === "saved" ? `<span class="saved-star">★</span>` : ""}${isOpt ? `<span class="del-circle" title="精力不够时可直接删掉">删</span>` : ""}</div>
+                  <div class="stop-right">${s.time}</div>
+                </div>
+                ${shortSub ? `<div class="stop-sub">${shortSub}</div>` : ""}
+              </div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+      });
+
+      container.innerHTML = html;
+    }
+
+    function selectDay(dayId) {
+      currentDay = dayId;
+      selectedStopId = null;
+      renderDayTabs();
+      renderItinerary();
+      renderMap(true);
+    }
+
+    function focusStop(id) {
+      selectedStopId = id;
+      highlightCard(id);
+      const marker = markerIndex.get(id);
+      if (marker) {
+        const ll = marker.getLatLng();
+        map.flyTo(ll, Math.max(map.getZoom(), 14), { duration: 0.55 });
+        setTimeout(() => marker.openPopup(), 350);
+      }
+      if (window.innerWidth <= 900) {
+        document.getElementById("sidebar").classList.add("collapsed");
+      }
+    }
+
+    function highlightCard(id) {
+      selectedStopId = id;
+      document.querySelectorAll(".stop-row.selected").forEach(el => el.classList.remove("selected"));
+      const card = document.getElementById("card-" + id);
+      if (card) {
+        card.classList.add("selected");
+        card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    // 结构化餐厅目录：每一家都可直接一键定位到地图 + 跳转 Google Maps
+    const FOOD_DIRECTORY = [
+      { id: "f-yakiniku-king", area: "浅草", day: "d1", stopId: "d1-yakiniku-king", name: "Yakiniku King 浅草 ROX 店", addr: "浅草1-24-1 ROX 2G 4F", lat: 35.7124, lng: 139.7929, dish: "100分钟烤肉自助", price: "¥3,500–4,200", saved: true, tip: "线上取号，Day 1 首选" },
+      { id: "f-asakusa-gyukatsu", area: "浅草", day: "d1", stopId: "d1-gyukatsu-asakusa", name: "浅草牛かつ（浅草炸牛排）", addr: "雷门2-17-10（雷门对面）", lat: 35.7109, lng: 139.7962, dish: "石板现烤炸牛排麦饭", price: "¥2,000–2,600", saved: false, tip: "免预约，晚间排队短" },
+      { id: "f-en-shibuya", area: "涩谷", day: "d3", stopId: "d3-yakiniku-en", name: "烤内脏烧肉 缘 涩谷店", addr: "道玄坂2-16-1 1-2F", lat: 35.6589, lng: 139.6967, dish: "A5和牛 / 厚切牛舌", price: "¥4,500–5,800", saved: true, tip: "Day 3 晚餐大餐" },
+      { id: "f-takahashi", area: "惠比寿", day: "d3", stopId: "d3-takahashi", name: "Ramen Takahashi 惠比寿店", addr: "惠比寿西1-13-9", lat: 35.6476, lng: 139.7094, dish: "炭烤飞鱼盐味拉面", price: "¥1,100–1,400", saved: true, tip: "日比谷线直达酒店" },
+      { id: "f-mallory", area: "新宿西口", day: "d6", stopId: "d6-mallory", name: "Mallory Pork Steak 西新宿店", addr: "西新宿8-17-3 Grand Tower B1F", lat: 35.6961, lng: 139.6912, dish: "超厚低温漫画猪排", price: "¥1,400–2,200", saved: true, tip: "免预约，性价比极高" },
+      { id: "f-motomura", area: "新宿东口", day: "d6", stopId: "d6-momo-motomura", name: "牛かつもと村 新宿ALTA后店", addr: "新宿3-22-7 指田ビル B1F", lat: 35.6932, lng: 139.7015, dish: "石板炸牛排套餐", price: "¥2,200–2,600", saved: true, tip: "原收藏精准坐标" },
+      { id: "f-momo", area: "新宿东口", day: "d6", stopId: null, name: "Momo Paradise 新宿东口店", addr: "新宿3-28-10 3-4F", lat: 35.6915, lng: 139.7025, dish: "国产牛寿喜烧自助", price: "¥3,800–4,500", saved: true, tip: "天冷吃寿喜烧很爽" },
+      { id: "f-negishi", area: "新宿东口", day: "d2", stopId: "d2-negishi", name: "Negishi 牛舌 新宿东口店", addr: "新宿3-25-10 當山ビル B1F", lat: 35.6926, lng: 139.7021, dish: "白牛舌山药泥麦饭", price: "¥1,900–2,600", saved: true, tip: "免预约，翻台快" },
+      { id: "f-rangetsu", area: "银座", day: "d4", stopId: "d4-rangetsu", name: "RANGETSU of TOKYO 银座店", addr: "银座3-5-8", lat: 35.6736, lng: 139.7664, dish: "午市黑毛和牛汉堡肉", price: "¥1,400–1,800", saved: false, tip: "午市免预约超高性价比" },
+      { id: "f-oniyanma", area: "西新桥", day: "d4", stopId: "d4-udon-shimbashi", name: "Udon Oniyanma 新桥店", addr: "新桥3-16-23（第2双葉ビル旁）", lat: 35.6681, lng: 139.7529, dish: "立食赞岐鸡天乌冬", price: "¥600–900", saved: true, tip: "银座去东京塔顺路" },
+      { id: "f-kaneko", area: "台场", day: "d4", stopId: "d4-kaneko-odaiba", name: "金子半之助 DiverCity 店", addr: "DiverCity Tokyo Plaza 2F", lat: 35.6255, lng: 139.7750, dish: "江户前大虾天丼", price: "¥1,300–1,600", saved: false, tip: "高达广场旁免久排" },
+      { id: "f-ramen-odaiba", area: "台场", day: "d4", stopId: null, name: "东京拉面国技馆 舞", addr: "AQUA CITY 台场 5F", lat: 35.6274, lng: 139.7715, dish: "6家全国人气拉面", price: "¥1,100–1,400", saved: false, tip: "看完自由女神夜景即吃" },
+      { id: "f-hachikura", area: "镰仓", day: "d5", stopId: "d5-hachikura", name: "和彩八仓 小町通店", addr: "镰仓市小町2-7-28 2F", lat: 35.3214, lng: 139.5522, dish: "熟吻仔鱼海鲜定食", price: "¥2,000–2,800", saved: false, tip: "2月生吻仔鱼禁渔" },
+      { id: "f-windera", area: "七里滨", day: "d5", stopId: "d5-shichirigahama", name: "Windera Cafe Shichirigahama", addr: "镰仓市七里滨1-4-11", lat: 35.3064, lng: 139.5110, dish: "海景咖啡 / 简餐", price: "¥1,200–2,000", saved: true, tip: "直面海岸与富士山" },
+      { id: "f-uomintei", area: "江之岛", day: "d5", stopId: null, name: "鱼见亭（江之岛悬崖老店）", addr: "藤泽市江之岛2-5-7", lat: 35.2974, lng: 139.4765, dish: "悬崖海景海鲜丼", price: "¥2,000–2,800", saved: false, tip: "傍晚可看太平洋日落" },
+      { id: "f-marugo", area: "秋叶原", day: "d6", stopId: "d6-marugo", name: "丸五炸猪排（とんかつ丸五）", addr: "外神田1-8-14", lat: 35.6972, lng: 139.7702, dish: "特厚炸猪排百名店", price: "¥2,000–2,500", saved: false, tip: "秋叶原口碑头牌" },
+      { id: "f-ohno", area: "秋叶原", day: "d6", stopId: null, name: "Roast Beef 大野 秋叶原店", addr: "外神田1-2-3 B1F", lat: 35.6997, lng: 139.7705, dish: "黑毛和牛烤牛肉盖饭", price: "¥1,600–2,000", saved: false, tip: "排队比丸五短" },
+      { id: "f-kamoto", area: "上野", day: "d8", stopId: "d8-kamoto", name: "らーめん 鴨to葱 上野本店", addr: "台东区上野6-4-15", lat: 35.7082, lng: 139.7745, dish: "鸭肉大葱清汤拉面", price: "¥1,100–1,400", saved: false, tip: "Day 8 返程前收尾" },
+      { id: "f-yucatan", area: "迪士尼内", day: "d7", stopId: "d7-tds-food", name: "Yucatan Base Camp Grill", addr: "失落河三角洲（印第安纳琼斯旁）", lat: 35.6238, lng: 139.8832, dish: "烟熏烤肉拼盘套餐", price: "¥1,600–2,000", saved: false, tip: "用 App Mobile Order" }
+    ];
+
+    // 从餐厅清单弹窗一键定位到地图
+    function locateFoodOnMap(foodId) {
+      const f = FOOD_DIRECTORY.find(item => item.id === foodId);
+      if (!f) return;
+      closeModal();
+
+      // 确保筛选不会把餐饮藏起来
+      if (currentFilter === "sight") {
+        currentFilter = "all";
+        document.querySelectorAll("#filterBar .chip").forEach(c => {
+          c.classList.toggle("active", c.dataset.filter === "all");
+        });
+      }
+
+      // 切换到对应天数并刷新
+      currentDay = f.day;
+      selectedStopId = f.stopId || null;
+      renderDayTabs();
+      renderItinerary();
+      renderMap(false);
+
+      // 若是主行程里已有的标记，直接飞到并弹出
+      if (f.stopId && markerIndex.has(f.stopId)) {
+        focusStop(f.stopId);
+        return;
+      }
+
+      // 若是独立细分餐厅，直接创建高精度临时定位标记并打开弹窗
+      if (tempFoodPopupMarker) {
+        markerLayer.removeLayer(tempFoodPopupMarker);
+      }
+      const pinIcon = L.divIcon({
+        className: "",
+        html: `<div class="mk-food" style="width:20px;height:20px;font-size:10px;box-shadow:0 0 0 4px rgba(245,158,11,0.35);">餐</div>`,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      });
+      const gmapQ = encodeURIComponent(f.name + " " + f.addr);
+      tempFoodPopupMarker = L.marker([f.lat, f.lng], { icon: pinIcon, zIndexOffset: 950 })
+        .bindPopup(`
+          <div class="pop-title">${f.name}${f.saved ? ` <span style="color:#fbbf24;">★</span>` : ""}</div>
+          <div class="pop-meta">${f.area} · ${f.price} · ${f.addr}</div>
+          <div class="pop-desc">${f.dish} — ${f.tip}</div>
+          <div class="pop-actions">
+            <a class="pop-btn" href="https://www.google.com/maps/search/?api=1&query=${gmapQ}" target="_blank" rel="noopener">Google Maps 导航 ↗</a>
+          </div>
+        `, { maxWidth: 300 })
+        .addTo(markerLayer);
+
+      map.flyTo([f.lat, f.lng], 15, { duration: 0.55 });
+      setTimeout(() => tempFoodPopupMarker.openPopup(), 360);
+
+      if (window.innerWidth <= 900) {
+        document.getElementById("sidebar").classList.add("collapsed");
+      }
+    }
+
+    function buildFoodTableHtml() {
+      const rows = FOOD_DIRECTORY.map(f => {
+        const gmapQ = encodeURIComponent(f.name + " " + f.addr);
+        return `
+          <tr>
+            <td><strong>${f.area}</strong></td>
+            <td>
+              <strong>${f.name}</strong>${f.saved ? ` <span style="color:#fbbf24;" title="原收藏">★</span>` : ""}
+              <div style="font-size:11px;color:#8b95a7;">${f.addr}</div>
+            </td>
+            <td>${f.dish}<div style="font-size:11px;color:#8b95a7;">${f.tip}</div></td>
+            <td style="white-space:nowrap;font-weight:600;color:#e2e8f0;">${f.price}</td>
+            <td>
+              <span class="tbl-actions">
+                <button class="tbl-loc-btn" onclick="locateFoodOnMap('${f.id}')">地图定位</button>
+                <a class="tbl-gmap" href="https://www.google.com/maps/search/?api=1&query=${gmapQ}" target="_blank" rel="noopener">GMaps ↗</a>
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      return `
+        <table class="guide-table">
+          <thead>
+            <tr><th>片区</th><th>店名与地址（★ 原收藏）</th><th>招牌与贴士</th><th>人均</th><th>定位</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    function fitCurrentView() {
+      renderMap(true);
+    }
+
+    // 绑定模式切换 & 筛选按钮
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentMode = btn.dataset.mode;
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderItinerary();
+        renderMap(false);
+      });
+    });
+
+    document.querySelectorAll("#filterBar .chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        currentFilter = chip.dataset.filter;
+        document.querySelectorAll("#filterBar .chip").forEach(c => c.classList.remove("active"));
+        chip.classList.add("active");
+        renderItinerary();
+        renderMap(false);
+      });
+    });
+
+    document.getElementById("btnToggleSidebar").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.toggle("collapsed");
+    });
+
+    // =========================================================================
+    // 四大专题攻略 Modal 内容（100%基于官网核查数据）
+    // =========================================================================
+    const MODALS = {
+      hokkaido: {
+        title: "1/30 旭川 · 美瑛一日游（按推荐排序）",
+        wide: true,
+        html: `
+          <div class="alert-box alert-success">
+            <strong>集合</strong>：统一选 <strong>大通站 31 号门</strong>（学园前站坐东丰线 2 站 4 分钟直达，走地下通道不挨冻）。<br/>
+            <strong>玩法</strong>：倾向四季彩之丘玩雪（雪地泛舟 ¥58 / 羊驼 ¥29 / 雪地摩托双人约 ¥960），首选 <strong>深游 ¥230</strong>；不玩雪只看瀑布选底部备选。
+          </div>
+
+          <div class="fuji-section-title">1. 推荐路线对比表（均含旭山动物园门票）</div>
+          <table class="guide-table">
+            <thead>
+              <tr><th>推荐</th><th>平台 & 路线</th><th>单人价</th><th>核心亮点 / 与首选差异</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="rank-top">🥇 第 1 名</td>
+                <td><span class="plat-badge plat-shenyou">深游</span> <strong>动物四季彩 · 常规集合</strong></td>
+                <td><strong>¥230</strong></td>
+                <td><strong>全网最低价</strong>：07:30 出发，动物园(100m 稳看11点企鹅) + <strong>四季彩之丘(60m玩雪)</strong> + 下车拍圣诞树(10m) + 精灵露台(15:30/40m 近黄昏亮灯) → 18:00 散团。</td>
+              </tr>
+              <tr>
+                <td class="rank-top">🥈 第 2 名</td>
+                <td><span class="plat-badge plat-klook">Klook</span> <strong>A 线 彩之丘 · 早鸟团</strong></td>
+                <td><strong>¥272</strong></td>
+                <td><strong>同第1名，差异</strong>：贵 ¥42、早起 20 分钟(07:10)、网红树仅车览不下车、精灵露台偏早(14:40/30m)、不可退改。</td>
+              </tr>
+              <tr>
+                <td>备选 ①</td>
+                <td><span class="plat-badge plat-shenyou">深游</span> <strong>动物园瀑布 · 常规集合</strong></td>
+                <td><strong>¥245</strong></td>
+                <td><strong>同第1名，差异</strong>：贵 ¥15；四季彩之丘换成<strong>白须瀑布(20m 蓝水雾凇)</strong>、圣诞树多 10 分钟(20m)，适合不玩雪纯看景。</td>
+              </tr>
+              <tr>
+                <td>备选 ②</td>
+                <td><span class="plat-badge plat-klook">Klook</span> <strong>B 线 动物园白须青池</strong></td>
+                <td><strong>¥282</strong></td>
+                <td><strong>同备选①，差异</strong>：贵 ¥37；动物园多 20 分钟(120m)、17:50 最早回，但无圣诞树（换白天结冰青池）。</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="fuji-section-title">2. 详细行程 & 官方原图（点击放大）</div>
+
+          <div class="fuji-detail-block">
+            <div class="fuji-detail-text">
+              <div class="fuji-detail-head"><h4>🥇 第 1 名：深游《动物四季彩 · 常规集合》</h4></div>
+              <span class="fuji-price-pill">¥230（含票）· 07:30 大通 31 号门</span>
+              <p>07:30 大通集合 → 10:30 动物园(100m 稳看11点企鹅) → 13:15 <strong>四季彩之丘(60m玩雪)</strong> → 14:25 下车拍圣诞树(10m) → 15:30 精灵露台(40m 近黄昏亮灯) → 18:00 札幌北口散团。</p>
+            </div>
+            <div class="fuji-img-card" onclick="openLightbox('assets/tokyo/hokkaido_shenyou_shikisai.png')">
+              <img src="assets/tokyo/hokkaido_shenyou_shikisai.png" alt="深游动物四季彩官方截图" />
+              <div class="fuji-img-cap"><span>深游 · 动物四季彩</span><span>放大 ↗</span></div>
+            </div>
+          </div>
+
+          <div class="fuji-detail-block">
+            <div class="fuji-detail-text">
+              <div class="fuji-detail-head"><h4>🥈 第 2 名：Klook《A 线 · 动物园彩之丘 早鸟团》</h4></div>
+              <span class="fuji-price-pill">¥272（含票）· 07:10 大通 31 号口</span>
+              <p><strong>同第1名</strong>，仅差别：贵 ¥42、早起 20 分钟、圣诞树改为车览 Ken&Mary（不下车）、精灵露台提前至 14:40(30m)、不可退改。</p>
+            </div>
+            <div class="fuji-img-card" onclick="openLightbox('assets/tokyo/hokkaido_klook_A.png')">
+              <img src="assets/tokyo/hokkaido_klook_A.png" alt="Klook A线官方截图" />
+              <div class="fuji-img-cap"><span>Klook · A 线早鸟团</span><span>放大 ↗</span></div>
+            </div>
+          </div>
+
+          <div class="fuji-detail-block">
+            <div class="fuji-detail-text">
+              <div class="fuji-detail-head"><h4>备选 ①（不玩雪看瀑布）：深游《动物园瀑布 · 常规集合》</h4></div>
+              <span class="fuji-price-pill">¥245（含票）· 07:30 大通 31 号门</span>
+              <p><strong>同第1名</strong>，仅差别：贵 ¥15，四季彩之丘换为<strong>白须瀑布(20m 蓝水雾凇)</strong>，圣诞树增至 20m。</p>
+            </div>
+            <div class="fuji-img-card" onclick="openLightbox('assets/tokyo/hokkaido_shenyou_waterfall.png')">
+              <img src="assets/tokyo/hokkaido_shenyou_waterfall.png" alt="深游动物园瀑布官方截图" />
+              <div class="fuji-img-cap"><span>深游 · 动物园瀑布</span><span>放大 ↗</span></div>
+            </div>
+          </div>
+
+          <div class="fuji-detail-block">
+            <div class="fuji-detail-text">
+              <div class="fuji-detail-head"><h4>备选 ②（不玩雪看瀑布）：Klook《B 线 · 动物园白须青池》</h4></div>
+              <span class="fuji-price-pill">¥282（含票）· 07:40 大通 31 号口</span>
+              <p><strong>同备选①</strong>，仅差别：贵 ¥37，动物园增至 120m(10:15 入园)、17:50 最早回，无圣诞树（换白天结冰青池）。</p>
+            </div>
+            <div class="fuji-img-card" onclick="openLightbox('assets/tokyo/hokkaido_klook_B.png')">
+              <img src="assets/tokyo/hokkaido_klook_B.png" alt="Klook B线官方截图" />
+              <div class="fuji-img-cap"><span>Klook · B 线</span><span>放大 ↗</span></div>
+            </div>
+          </div>
+        `
+      },
+      fuji: {
+        title: "富士山一日游（按推荐排序）",
+        wide: true,
+        html: `
+          <div class="alert-box alert-success">
+            <strong>集合</strong>：统一选 <strong>JR 东京站丸之内北口</strong>（三之轮过去 20 分钟 / ¥17）。<br/>
+            <strong>选法</strong>：要不赶路 + 河口湖坐缆车选 <strong>H 线 ¥220</strong>；要最省钱 + 去大石公园选 <strong>K 线 ¥158</strong>。
+          </div>
+
+          <div class="fuji-section-title">1. 推荐常规巴士对比表</div>
+          <table class="guide-table">
+            <thead>
+              <tr><th>推荐</th><th>平台 & 路线</th><th>单人价</th><th>核心亮点 / 差异</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="rank-top">🥇 体验首选</td>
+                <td><span class="plat-badge plat-klook">Klook</span> <strong>H 线 · 全景云端列车</strong></td>
+                <td><strong>¥220</strong></td>
+                <td><strong>河口湖自由逛 120m</strong>（够吃午饭 + 自费 ¥50 坐天上山缆车）+ 含 2 站网红电车 + 山中湖(30m) + 下吉田/天梯/罗森；不去忍野八海与大石公园（下单前确认下吉田含五重塔）。</td>
+              </tr>
+              <tr>
+                <td class="rank-top">🥈 省钱首选</td>
+                <td><span class="plat-badge plat-klook">Klook</span> <strong>K 线 · 6大爆款机位</strong></td>
+                <td><strong>¥158</strong></td>
+                <td><strong>对比第1名差异</strong>：便宜 ¥62；无电车、河口湖改去<strong>北岸大石公园(12:30/40m 不易起云)</strong>、多一个忍野八海(70m)、明确含五重塔(60m)。</td>
+              </tr>
+              <tr>
+                <td>备选平替</td>
+                <td><span class="plat-badge plat-shenyou">深游</span> <strong>6大机位景点</strong></td>
+                <td><strong>¥156</strong></td>
+                <td><strong>同第2名，差异</strong>：便宜 ¥2、仅顺序相反（大石公园改下午 15:10）；Klook 满员时直接平替。</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="fuji-section-title">2. 详细行程 & 官方原图（点击放大）</div>
+
+          <div class="fuji-detail-block">
+            <div class="fuji-detail-text">
+              <div class="fuji-detail-head"><h4>🥇 体验首选：Klook《H 线 · 全景云端列车》</h4></div>
+              <span class="fuji-price-pill">¥220（含电车 · 自费缆车+¥50）· 07:50 东京站</span>
+              <p>07:50 东京站 → 10:00 下吉田(60m) → 11:00 天梯(20m) → 11:30 电车(20m) → 12:00 罗森(20m) → 12:30 <strong>河口湖自由活动(120m)</strong> → 15:00 山中湖(30m) → 18:00 散团。</p>
+            </div>
+            <div class="fuji-img-card" onclick="openLightbox('assets/tokyo/klook_H.jpg')">
+              <img src="assets/tokyo/klook_H.jpg" alt="Klook H线官方行程" />
+              <div class="fuji-img-cap"><span>Klook · H 线</span><span>放大 ↗</span></div>
+            </div>
+          </div>
+
+          <div class="fuji-detail-block">
+            <div class="fuji-detail-text">
+              <div class="fuji-detail-head"><h4>🥈 省钱首选：Klook《K 线 · 6大爆款机位》</h4></div>
+              <span class="fuji-price-pill">¥158 · 07:30 东京站丸之内北口</span>
+              <p><strong>对比第1名</strong>：便宜 ¥62，无电车/缆车，改为 10:00 山中湖(40m) → 11:00 忍野八海(70m) → 12:30 <strong>大石公园(40m)</strong> → 13:20 罗森(20m) → 14:10 五重塔(60m) → 15:10 天梯(20m)。</p>
+            </div>
+            <div class="fuji-img-card" onclick="openLightbox('assets/tokyo/klook_K.jpg')">
+              <img src="assets/tokyo/klook_K.jpg" alt="Klook K线官方行程" />
+              <div class="fuji-img-cap"><span>Klook · K 线</span><span>放大 ↗</span></div>
+            </div>
+          </div>
+
+          <div class="fuji-detail-block">
+            <div class="fuji-detail-text">
+              <div class="fuji-detail-head"><h4>备选平替：深游《6大机位景点 · 常规集合》</h4></div>
+              <span class="fuji-price-pill">¥156 · 07:50 东京站丸之内北口</span>
+              <p><strong>同第2名</strong>，仅差别：便宜 ¥2，游览顺序反过来（大石公园改至下午 15:10 停留 40m），适合 Klook 售罄时平替。</p>
+            </div>
+            <div class="fuji-img-card" onclick="openLightbox('assets/tokyo/shenyou_6spots.jpg')">
+              <img src="assets/tokyo/shenyou_6spots.jpg" alt="深游6大机位官方行程" />
+              <div class="fuji-img-cap"><span>深游 · 6大机位</span><span>放大 ↗</span></div>
+            </div>
+          </div>
+        `
+      },
+      disney: {
+        title: "🎢 东京迪士尼海洋（2027年2月初）官方休止避坑 & 刺激 DPA 攻略",
+        html: `
+          <div class="alert-box alert-success">
+            <strong>🏆 核心结论：为什么锁定 2月6日（周六）？</strong><br/>
+            经核查东京迪士尼度假区官网 <code>stop.html</code> 及 2027年2月运营日历：<br/>
+            • <strong>2/1(一) – 2/4(四)</strong>：夜间王牌水上大秀《Believe! Sea of Dreams》<strong>连续大修停演</strong>！<br/>
+            • <strong>2/5(五)</strong>：因 NTT Docomo 赞助商包场，<strong>18:30 提前闭园</strong>，全部夜间秀、25周年投影及烟花<strong>停演</strong>！<br/>
+            • <strong>2/6(六)</strong>：营业 09:00–21:00，<strong>《Believe!》复演首日 + 25周年收官巡游 + 惊魂古塔 Level 13 加强版全套满血！</strong>（备选：如果完全不看夜间大秀、只想工作日少排队，可改选 2/2 周二或 2/3 周三，绝对避开 2/5 周五！）
+          </div>
+
+          <div class="info-grid">
+            <div class="info-card">
+              <h4>✅ 2027/2/6 正常开放的王牌刺激项目</h4>
+              <ul>
+                <li><strong>惊魂古塔：Level 13 冬季加强版</strong>（2027/1/13–3/31 限时更强失重坠落，必刷！）</li>
+                <li><strong>印第安纳琼斯冒险旅程</strong>（2026/11/29 刚大修重开，正常开放！）</li>
+                <li><strong>愤怒双神（360°过山车）</strong>（3/17才修，2月正常开放！）</li>
+                <li><strong>翱翔：梦幻奇航</strong>（4/10才修，2月正常开放！）</li>
+                <li><strong>梦幻泉乡三大王牌</strong>：冰雪奇缘 / 彼得潘的梦幻岛历险记（3D动感超刺激）/ 长发公主，全部正常开放！</li>
+                <li><strong>25周年特别演出</strong>：白天《Sparkling Jubilee Celebration》、舞台秀《Dance the Globe!》、夜间投影与《Believe!》全上演！</li>
+              </ul>
+            </div>
+            <div class="info-card">
+              <h4>❌ 2027/2/1–2/6 全程检修（避不开，别白跑）</h4>
+              <ul>
+                <li><strong>地心探险之旅</strong>：2027/1/8 – 3/8 检修</li>
+                <li><strong>迪士尼海洋电气化铁路（全线）</strong>：2027/1/8 – 2/10 检修</li>
+                <li><strong>爱丽儿的游乐场</strong>：2027/1/5 – 2/15 检修</li>
+                <li><strong>美人鱼礁湖剧场</strong>：长期休止（未定）</li>
+                <li><em>餐饮休止</em>：Restaurant Sakura、Liberty Landing Diner 等；推荐改去失落河三角洲 <strong>Yucatan Base Camp Grill 烟熏烤肉</strong>。</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="alert-box alert-info">
+            <strong>⚡ 两位男生 DPA 快速通作战顺序（每张约 2,000 日元 / 1小时冷却）：</strong><br/>
+            1️⃣ <strong>入园秒操作</strong>：打开 Tokyo Disney Resort App，第一时间买 <strong>《安娜与艾莎的冰雪之旅》DPA</strong>（最快售罄）；同时立刻免费抢 <strong>40周年 Priority Pass</strong> 锁定 <strong>《印第安纳琼斯》</strong>（优先）或《愤怒双神》！<br/>
+            2️⃣ <strong>肉身早冲</strong>：开园直冲 <strong>《惊魂古塔：Level 13》</strong>（或直冲《愤怒双神》单人通道/早排）。<br/>
+            3️⃣ <strong>第2/3张 DPA</strong>：冷却1小时后依次拿下 <strong>《惊魂古塔 Level 13》</strong>（可二刷！）、<strong>《彼得潘的梦幻岛历险记》</strong> 或 <strong>《翱翔：梦幻奇航》</strong>。<br/>
+            4️⃣ <strong>夜间大秀 DPA</strong>（2,500日元/人，不占用游乐设施DPA冷却！）：一入园就可顺手买好《Believe! Sea of Dreams》观赏区，免去提前2小时吹冷风占座！
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+            <button class="tbl-loc-btn" onclick="openDisneyGuide('map')">打开迪士尼海洋交互地图 ↗</button>
+            <button class="tbl-loc-btn" onclick="openDisneyGuide('#day-route')">查看迪士尼一日时间表 ↗</button>
+          </div>
+        `
+      },
+      swap: {
+        title: "时间安排表（锁定日期 vs 自由变换日）",
+        html: `
+          <div class="alert-box alert-info">
+            <strong>排期核心规则</strong>：<br/>
+            • <strong>🔴 强锁定（1天）</strong>：<strong>2/6 周六·东京迪士尼海洋</strong>（官网唯一能看《Believe!》夜间大秀且不早闭园的日子）。<br/>
+            • <strong>🟠 抢票后锁定（1天）</strong>：<strong>涩谷 SKY 下午场</strong> —— <strong>2/1(一)–2/5(五) 任意工作日均可，不必非放周二！</strong>提前 4 周抢到哪天 16:20 票就锁定哪天（表中暂放 2/2 作示例）。<br/>
+            • <strong>🟢 自由变换日（4天）</strong>：富士山、镰仓、银座台场、秋叶原新宿全部可在<strong>出发前 1–3 天看天气自由互换</strong>，把最晴朗的两天给富士山和镰仓！
+          </div>
+          <table class="guide-table">
+            <thead>
+              <tr><th>日期</th><th>行程模块</th><th>确定属性</th><th>排期说明</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>1/31 (日)</strong></td><td>抵京 → 浅草夜景 & 烤肉</td><td><strong>⚪ 航班固定</strong></td><td>13:50 落地成田 T1，仅安排酒店旁浅草片区。</td></tr>
+              <tr><td><strong>2/1 (一)</strong></td><td>富士山 & 河口湖一日游</td><td><strong style="color:#6ee7b7;">🟢 自由变换</strong></td><td>出发前 2–3 天查天气，优先挑<strong>最晴朗工作日</strong>下单巴士团。</td></tr>
+              <tr><td><strong>2/2 (二)</strong></td><td>原宿 / 表参道 / 涩谷 SKY 下午场</td><td><strong style="color:#fdba74;">🟠 需提前定</strong></td><td>需提前 4 周抢 16:20 日落票；<strong>2/1–2/5 任选工作日皆可</strong>，抢定后不再变动。</td></tr>
+              <tr><td><strong>2/3 (三)</strong></td><td>皇居 / 银座 / 东京塔 / 台场</td><td><strong style="color:#6ee7b7;">🟢 自由变换</strong></td><td>多云/微阴友好；若换到周一或周五，皇居东御苑闭园（二重桥外苑照常开）。</td></tr>
+              <tr><td><strong>2/4 (四)</strong></td><td>镰仓 & 江之岛自由行</td><td><strong style="color:#6ee7b7;">🟢 自由变换</strong></td><td>自由行无需提前报团，出发前一天看预报挑<strong>第二晴朗天</strong>即走。</td></tr>
+              <tr><td><strong>2/5 (五)</strong></td><td>晴空塔 / 秋叶原 / 新宿全景</td><td><strong style="color:#6ee7b7;">🟢 自由变换</strong></td><td>室内二次元与夜景为主，<strong>阴雨天首选</strong>（严禁把迪士尼换到 2/5）。</td></tr>
+              <tr><td><strong>2/6 (六)</strong></td><td>东京迪士尼海洋全天</td><td><strong style="color:#fda4af;">🔴 必须确定</strong></td><td><strong>官方唯一满血日</strong>（2/1–2/4 大秀检修、2/5 包场 18:30 闭园），尽早锁门票。</td></tr>
+              <tr><td><strong>2/7 (日)</strong></td><td>上野公园 / 东大 / 阿美横丁 → T1</td><td><strong>⚪ 航班固定</strong></td><td>退房存箱京成上野，17:40 Skyliner 直达成田 T1（21:35 起飞）。</td></tr>
+            </tbody>
+          </table>
+        `
+      },
+      food: {
+        title: "平价口碑餐厅清单（点击直接定位到地图）",
+        getHtml: buildFoodTableHtml
+      },
+      prep: {
+        title: "抢票时间轴 & 机场往返交通",
+        html: `
+          <div class="info-grid">
+            <div class="info-card">
+              <h4>📅 必设闹钟的抢票/预订节点</h4>
+              <ul>
+                <li><strong>提前 2 个月（2026年12月初）</strong>：买 <strong>2027/2/6 东京迪士尼海洋门票</strong>（当天为大年初一，务必提前锁定）。</li>
+                <li><strong>提前 4 周（约2027年1月初 23:00）</strong>：在 2/1–2/5 任选一个工作日，准时蹲点抢 <strong>Shibuya Sky 16:00 / 16:20 下午日落场</strong>。</li>
+                <li><strong>2027年1月8日左右</strong>：东京迪士尼官网公布 2 月精确到分钟的《Believe!》与 25 周年巡游时刻表，记得截图。</li>
+                <li><strong>出发前 2–3 天</strong>：看富士山能见度预报，挑最晴朗的一天下单常规巴士一日游。</li>
+              </ul>
+            </div>
+            <div class="info-card">
+              <h4>🚄 市内乘车 & 成田 T1 往返最省心方案</h4>
+              <ul>
+                <li><strong>市内直接按次乘车（不推荐买 72 小时地铁通票）</strong>：东京轨道分 JR（山手线/京叶线去迪士尼/上野东京线去镰仓）、地铁和海鸥线（去台场）；72 小时通票<strong>不能坐 JR 和海鸥线</strong>，为了回本硬坐地铁反而绕路费时，直接按 Google Maps 最快路线单次乘坐体验最好。</li>
+                <li><strong>成田 T1 往返最优解</strong>：去程 <strong>Skyliner → 日暮里/京成上野 → 日比谷线 2 站到三之轮</strong>；返程 Day 8 退房把箱子存京成上野，<strong>17:40 京成 Skyliner → 18:21 抵 T1</strong>，稳留 3 小时 15 分钟办理托运与退税。</li>
+                <li><strong>富士山巴士集合点</strong>：统一选 <strong>JR 东京站丸之内北口</strong>，三之轮坐地铁转山手线只要 20 分钟（约 ¥17）。</li>
+              </ul>
+            </div>
+          </div>
+        `
+      }
+    };
+
+    function openModal(key) {
+      const data = MODALS[key];
+      if (!data) return;
+      document.getElementById("modalTitle").textContent = data.title;
+      document.getElementById("modalBody").innerHTML = typeof data.getHtml === "function" ? data.getHtml() : data.html;
+      document.getElementById("modalBox").classList.toggle("wide", !!data.wide);
+      document.getElementById("modalMask").classList.add("open");
+    }
+
+    function closeModal() {
+      document.getElementById("modalMask").classList.remove("open");
+    }
+
+    function openLightbox(src) {
+      document.getElementById("lightboxImg").src = src;
+      document.getElementById("lightboxMask").classList.add("open");
+    }
+
+    function closeLightbox() {
+      document.getElementById("lightboxMask").classList.remove("open");
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Escape") {
+        if (document.getElementById("lightboxMask").classList.contains("open")) {
+          closeLightbox();
+        } else {
+          closeModal();
+        }
+      }
+    });
+
+    function openDisneyGuide(section) {
+      closeModal();
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "guide:switch", destination: "disney", section: section && section.startsWith("#") ? section : null }, "*");
+      } else {
+        window.location.href = section && section.startsWith("#") ? `index.html${section}` : "index.html#map";
+      }
+    }
+
+    window.addEventListener("message", e => {
+      if (e.data && e.data.type === "tokyo:resize") {
+        syncResponsiveSidebar();
+        setTimeout(() => {
+          map.invalidateSize();
+          updateEdgeHints();
+        }, 60);
+      }
+    });
+
+    // 首次初始化渲染
+    renderDayTabs();
+    renderItinerary();
+    renderMap(true);
+  </script>
+</body>
+</html>

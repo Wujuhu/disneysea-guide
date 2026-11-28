@@ -400,3 +400,33 @@ body.nav-collapsed{--sidebar-width:48px}
 .detail-photo-thumbs img{display:block;width:100%;height:100%;object-fit:cover}
 .detail-gallery .detail-close{z-index:3}
 @media(max-width:760px){.detail-photo-arrow{flex-basis:44px;width:44px;height:44px}#detail-gallery .detail-photo-thumbs [data-bs-target]{height:44px}.detail-photo-caption{padding-inline:10px}}
+/* Top-left Tokyo / DisneySea destination switcher and embedded Tokyo itinerary view. */
+.app-sidebar .destination-switch{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;min-height:48px;padding:7px 8px;border:1px solid var(--line);border-radius:10px;background:var(--page);color:var(--ink);text-align:left;transition:background-color .15s,border-color .15s,box-shadow .15s}
+.app-sidebar .destination-switch:hover{background:var(--teal-light);border-color:rgb(18 109 104 / 35%);box-shadow:0 2px 8px rgb(23 60 71 / 8%)}
+.app-sidebar .destination-switch:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.app-sidebar .destination-switch .brand-mark{width:32px;height:32px;flex-shrink:0;transition:background-color .15s,color .15s}
+.app-sidebar .destination-switch .brand-mark svg{width:22px;height:22px}
+.app-sidebar .destination-copy{display:flex;flex-direction:column;min-width:0;gap:1px}
+.app-sidebar .destination-copy strong{display:block;font-size:14px;font-weight:750;line-height:1.25;color:var(--ink);letter-spacing:0}
+.app-sidebar .destination-action{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;line-height:1.25;color:var(--teal);letter-spacing:0}
+.app-sidebar .destination-action svg{width:11px;height:11px;flex-shrink:0}
+.app-sidebar .destination-compact{display:none;font-size:10px;font-weight:700;line-height:1.2;color:var(--teal);white-space:nowrap}
+body.is-tokyo-mode{--sidebar-width:60px}
+body.is-tokyo-mode .app-sidebar.site-header{padding:10px 5px;gap:12px;background:#ffffff;border-right:1px solid #e2e8f0}
+body.is-tokyo-mode .app-sidebar #side-nav,body.is-tokyo-mode .app-sidebar #toggle-navigation{display:none}
+body.is-tokyo-mode .app-sidebar .destination-switch{flex-direction:column;justify-content:center;gap:5px;padding:8px 3px;min-height:58px;border-radius:9px;background:#f0f9ff;border-color:#bae6fd}
+body.is-tokyo-mode .app-sidebar .destination-switch:hover{background:#e0f2fe;border-color:#7dd3fc}
+body.is-tokyo-mode .app-sidebar .destination-switch .brand-mark{width:30px;height:30px;background:#0f172a;color:#38bdf8}
+body.is-tokyo-mode .app-sidebar .destination-switch .brand-mark svg{width:19px;height:19px}
+body.is-tokyo-mode .app-sidebar .destination-copy{display:none}
+body.is-tokyo-mode .app-sidebar .destination-compact{display:block;color:#0369a1}
+.nav-collapsed .app-sidebar .destination-switch{flex-direction:column;justify-content:center;gap:4px;padding:6px 2px;min-height:52px}
+.nav-collapsed .app-sidebar .destination-switch .brand-mark{width:28px;height:28px}
+.nav-collapsed .app-sidebar .destination-switch .brand-mark svg{width:19px;height:19px}
+.nav-collapsed .app-sidebar .destination-copy{display:none}
+.nav-collapsed .app-sidebar .destination-compact{display:block}
+@media(max-width:1100px) and (min-width:761px){.app-sidebar .destination-switch{padding:6px;gap:6px}.app-sidebar .destination-switch .brand-mark{width:28px;height:28px}.app-sidebar .destination-copy strong{font-size:13px}.app-sidebar .destination-action{font-size:10px}}
+@media(max-width:760px){body.is-tokyo-mode{--sidebar-width:54px}.app-sidebar .destination-switch{flex-direction:column;justify-content:center;gap:4px;padding:7px 2px;min-height:54px}.app-sidebar .destination-switch .brand-mark{width:28px;height:28px}.app-sidebar .destination-switch .brand-mark svg{width:19px;height:19px}.app-sidebar .destination-copy{display:none}.app-sidebar .destination-compact{display:block}}
+#tokyo-view{width:100%;height:100%;min-height:0;overflow:hidden;background:#ffffff}
+#tokyo-view[hidden]{display:none!important}
+.tokyo-frame{display:block;width:100%;height:100%;border:0;background:#ffffff}

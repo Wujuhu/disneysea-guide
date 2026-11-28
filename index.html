@@ -8,11 +8,11 @@
   <title>海洋漫游 · 东京迪士尼海洋新手指南</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="styles.css?v=20261106-admission-prices">
+  <link rel="stylesheet" href="styles.css?v=20261128-tokyo-switch">
   <script src="assets/vendor/bootstrap/bootstrap.min.js" defer></script>
   <script src="data.js?v=20261106-admission-prices" defer></script>
   <script src="planner.js?v=20261106-admission-prices" defer></script>
-  <script src="app.js?v=20261106-admission-prices" defer></script>
+  <script src="app.js?v=20261128-tokyo-switch" defer></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -44,10 +44,19 @@
     <symbol id="i-boat" viewBox="0 0 24 24"><path d="M3 14h18l-3 6H6Z M7 14V9h10v5M12 9V3m0 0 6 4h-6M2 22c2-2 4 2 6 0s4 2 6 0 4 2 8 0"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14a8 8 0 0 1-10-10A9 9 0 1 0 20 14Z M18 3v4m-2-2h4"/></symbol>
     <symbol id="i-star" viewBox="0 0 16 16"><path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/></symbol>
+    <symbol id="i-switch" viewBox="0 0 24 24"><path d="M7 7h12m0 0-3-3m3 3-3 3M17 17H5m0 0 3-3m-3 3 3 3"/></symbol>
+    <symbol id="i-city" viewBox="0 0 24 24"><path d="M12 2v3m0 0-2 6h4l-2-6Zm-2 6-2 10m6-10 2 10M8.5 15h7M6 21h12"/></symbol>
   </defs></svg>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header app-sidebar" id="app-navigation">
-    <a class="brand" href="#map" aria-label="海洋漫游首页"><span class="brand-mark"><svg><use href="#i-compass"/></svg></span><span><strong>海洋漫游</strong></span></a>
+    <button class="brand destination-switch" id="destination-toggle" type="button" aria-label="当前在东京迪士尼海洋，点击切换到东京行程" title="切换到东京行程">
+      <span class="brand-mark" aria-hidden="true"><svg><use id="destination-icon-use" href="#i-compass"/></svg></span>
+      <span class="destination-copy">
+        <strong id="destination-current">迪士尼</strong>
+        <small class="destination-action"><svg aria-hidden="true"><use href="#i-switch"/></svg><span id="destination-next">切到东京</span></small>
+      </span>
+      <span class="destination-compact" id="destination-compact" aria-hidden="true">东京</span>
+    </button>
     <nav class="primary-nav" id="side-nav" aria-label="主要导航">
       <button class="nav-item active" data-view="map" aria-current="page" aria-label="探索地图" title="探索地图"><svg><use href="#i-map"/></svg><span>探索地图</span></button>
       <button class="nav-item" id="plan-tab" data-section="#day-route" aria-label="时间表" title="时间表"><svg><use href="#i-route"/></svg><span>时间表</span></button>
@@ -146,6 +155,10 @@
         </section>
       </div>
       <footer class="guide-footer"><span>日本时间 · 价格与运营以官方当日信息为准</span><a href="https://www.tokyodisneyresort.jp/sc/tds/" target="_blank" rel="noopener noreferrer">官网 ↗</a></footer>
+    </section>
+
+    <section id="tokyo-view" class="tokyo-view" hidden aria-label="2027 东京八日行程">
+      <iframe id="tokyo-frame" class="tokyo-frame" data-src="tokyo.html" title="2027 东京八日行程地图"></iframe>
     </section>
 
   </main>

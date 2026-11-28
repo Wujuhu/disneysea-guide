@@ -34,7 +34,7 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir _site
-          cp index.html styles.css app.js data.js planner.js _site/
+          cp index.html tokyo.html styles.css app.js data.js planner.js _site/
           cp -R assets _site/assets
 
       - name: Configure Pages

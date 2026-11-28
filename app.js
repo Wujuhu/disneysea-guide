@@ -20,7 +20,7 @@
   let persisted = {};
   try { const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); if (value && typeof value === 'object' && !Array.isArray(value)) persisted = value; } catch { /* Storage is optional, including file:// and private browsing. */ }
   const state = {
-    view: 'map', guideSection:'#day-route', category:'all', filter: 'all', area: 'all', query: '', selected: null,
+    view: 'map', lastDisneyView: 'map', lastDisneyHash: '#map', guideSection:'#day-route', category:'all', filter: 'all', area: 'all', query: '', selected: null,
     visitDate: persisted.planWindow===D.planningWindow.version && /^\d{4}-\d{2}-\d{2}$/.test(persisted.visitDate || '') && !Number.isNaN(Date.parse(persisted.visitDate)) ? persisted.visitDate : D.planningWindow.reference,
     showRoute: typeof persisted.showRoute==='boolean'?persisted.showRoute:true,
     showHidden:typeof persisted.showHidden==='boolean'?persisted.showHidden:Boolean(persisted.showExcluded||persisted.hideClosed===false),
@@ -74,24 +74,76 @@
     document.body.classList.toggle('nav-collapsed',state.navCollapsed);$('#workspace').classList.toggle('explorer-collapsed',state.listCollapsed);
     const label=state.navCollapsed?'展开导航栏':'收起导航栏';$('#toggle-navigation').setAttribute('aria-expanded',String(!state.navCollapsed));$('#toggle-navigation').setAttribute('aria-label',label);$('#toggle-navigation').title=label;$('#toggle-navigation span').textContent=state.navCollapsed?'展开导航':'收起导航';
     syncListToggle();
+    if(state.view==='tokyo')notifyTokyoResize();
   }
   function toast(message) {
     const el = $('#toast'); el.textContent = message; el.classList.add('visible');
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('visible'), 3000);
   }
   function setHash(hash) { try { history.replaceState(null, '', hash); } catch { /* Navigation still works in restrictive local contexts. */ } }
+  function notifyTokyoResize() {
+    const frame = $('#tokyo-frame');
+    if (!frame || !frame.getAttribute('src')) return;
+    requestAnimationFrame(() => {
+      try { frame.contentWindow?.postMessage({ type: 'tokyo:resize' }, '*'); } catch { /* Ignore cross-context postMessage errors. */ }
+    });
+  }
+  function ensureTokyoLoaded() {
+    const frame = $('#tokyo-frame');
+    if (frame && !frame.getAttribute('src') && frame.dataset.src) {
+      frame.setAttribute('src', frame.dataset.src);
+    }
+  }
+  function syncDestinationUI() {
+    const isTokyo = state.view === 'tokyo';
+    document.body.classList.toggle('is-tokyo-mode', isTokyo);
+    const toggle = $('#destination-toggle');
+    if (toggle) {
+      const nextLabel = isTokyo ? '切换到东京迪士尼海洋' : '切换到东京八日行程';
+      toggle.setAttribute('aria-label', isTokyo ? '当前在东京八日行程，点击切换到迪士尼海洋' : '当前在东京迪士尼海洋，点击切换到东京八日行程');
+      toggle.title = nextLabel;
+      toggle.setAttribute('aria-pressed', String(isTokyo));
+      $('#destination-icon-use').setAttribute('href', isTokyo ? '#i-city' : '#i-compass');
+      $('#destination-current').textContent = isTokyo ? '东京' : '迪士尼';
+      $('#destination-next').textContent = isTokyo ? '切迪士尼' : '切到东京';
+      $('#destination-compact').textContent = isTokyo ? '迪士尼' : '东京';
+    }
+    document.title = isTokyo ? '2027 东京八日行程 · 东京旅行地图' : '海洋漫游 · 东京迪士尼海洋新手指南';
+  }
   function updateNavigation(){
     $$('#side-nav button').forEach(button=>{const active=button.dataset.view==='map'?state.view==='map':state.view==='guide'&&button.dataset.section===state.guideSection;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
     $('#guide-title').textContent=({'#day-route':'一日行程','#dpa-guide':'DPA','#dining-guide':'吃饭'})[state.guideSection];
+    syncDestinationUI();
   }
   function setView(view, updateHash = true) {
+    if (view === 'map' || view === 'guide') {
+      state.lastDisneyView = view;
+      state.lastDisneyHash = view === 'map' ? '#map' : state.guideSection;
+    }
     state.view = view;
-    $('#map-view').hidden = view !== 'map'; $('#guide-view').hidden = view !== 'guide';
+    $('#map-view').hidden = view !== 'map';
+    $('#guide-view').hidden = view !== 'guide';
+    const tokyoView = $('#tokyo-view');
+    if (tokyoView) tokyoView.hidden = view !== 'tokyo';
     updateNavigation();
     if (updateHash) setHash(`#${view}`);
     if (view === 'map') requestAnimationFrame(() => fitMap());
-    else {renderRoute();$('#guide-scroll').scrollTop=0;}
+    else if (view === 'guide') {renderRoute();$('#guide-scroll').scrollTop=0;}
+    else if (view === 'tokyo') {ensureTokyoLoaded();notifyTokyoResize();}
     window.scrollTo({top:0, behavior:'instant'});
+  }
+  function toggleDestination() {
+    if (state.view === 'tokyo') {
+      if (state.lastDisneyView === 'guide') {
+        scrollToGuideSection(state.guideSection);
+        setHash(state.guideSection);
+      } else {
+        setView('map');
+      }
+      return;
+    }
+    closeDetail(false);
+    setView('tokyo');
   }
   function matchedItems() {
     const q = state.query.normalize('NFKC').toLowerCase().replace(/\s+/g,'');
@@ -533,9 +585,17 @@
   $('#clear-filter').addEventListener('click',clearFilters);
   $('#show-hidden').addEventListener('change',event=>setShowHidden(event.target.checked));
   $('#toggle-orientation').addEventListener('click',()=>{state.mapOrientation=state.mapOrientation==='north'?'official':'north';applyMapOrientation();persist();});
+  $('#destination-toggle').addEventListener('click',toggleDestination);
   $('#toggle-navigation').addEventListener('click',()=>{state.navCollapsed=!state.navCollapsed;applyPanelLayout();persist();});
   $('#toggle-project-list').addEventListener('click',()=>{if(innerWidth<=760){const show=!$('#workspace').classList.contains('mobile-list');$('#workspace').classList.toggle('mobile-list',show);updateMobileButtons(show?'list':'map');if(!show)requestAnimationFrame(fitMap);}else{state.listCollapsed=!state.listCollapsed;applyPanelLayout();persist();}});
   window.addEventListener('resize',applyPanelLayout);
+  window.addEventListener('message',event=>{
+    if(!event.data||typeof event.data!=='object')return;
+    if(event.data.type==='guide:switch'&&event.data.destination==='disney'){
+      if(event.data.section){scrollToGuideSection(event.data.section);setHash(event.data.section);}
+      else setView('map');
+    }
+  });
   $('#zoom-in').addEventListener('click',()=>zoomAt(view.zoom*1.35));$('#zoom-out').addEventListener('click',()=>zoomAt(view.zoom/1.35));$('#reset-map').addEventListener('click',fitMap);
   $('#retry-map').addEventListener('click',()=>{const img=$('.map-art image'),url=`assets/official-map.jpg?retry=${Date.now()}`;img.setAttribute('href',url);const check=new Image();check.onload=()=>{$('#map-error').hidden=true;};check.onerror=()=>toast('仍未加载成功，请检查 assets 文件夹是否完整。');check.src=url;});
   $('#visit-date').value=dateForStatus();
@@ -545,9 +605,9 @@
   $('#export-route').addEventListener('click',exportRoute);
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&state.selected)closeDetail();
-    if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!/input|textarea|select/i.test(event.target.tagName)){event.preventDefault();setView('map');$('#workspace').classList.add('mobile-list');updateMobileButtons('list');$('#search').focus();}
+    if(state.view!=='tokyo'&&event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!/input|textarea|select/i.test(event.target.tagName)){event.preventDefault();setView('map');$('#workspace').classList.add('mobile-list');updateMobileButtons('list');$('#search').focus();}
   });
-  function navigateHash(){const hash=location.hash;const match=hash.match(/^#project-(\d+)$/);if(match&&byId.has(Number(match[1])))selectItem(Number(match[1]),false);else if(['#guide','#dpa-guide','#dining-guide','#day-route','#shows-guide'].includes(hash)){scrollToGuideSection(hash==='#guide'?'#day-route':hash);}else if(hash!=='#main'){if(state.selected)closeDetail(false);setView('map',false);}}
+  function navigateHash(){const hash=location.hash;const match=hash.match(/^#project-(\d+)$/);if(hash==='#tokyo'){if(state.selected)closeDetail(false);setView('tokyo',false);}else if(match&&byId.has(Number(match[1])))selectItem(Number(match[1]),false);else if(['#guide','#dpa-guide','#dining-guide','#day-route','#shows-guide'].includes(hash)){scrollToGuideSection(hash==='#guide'?'#day-route':hash);}else if(hash!=='#main'){if(state.selected)closeDetail(false);setView('map',false);}}
   window.addEventListener('hashchange',navigateHash);
   let lastWidth=0,lastHeight=0;
   new ResizeObserver(entries=>{const {width,height}=entries[0].contentRect;if(width&&height&&(width!==lastWidth||height!==lastHeight)){lastWidth=width;lastHeight=height;fitMap();if(state.selected)focusMap(byId.get(state.selected));}}).observe(viewport);
