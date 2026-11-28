@@ -667,6 +667,19 @@
     }
     .mk-sight:hover { transform: scale(1.16); }
 
+    .export-label-tip {
+      background: rgba(255, 255, 255, 0.94) !important;
+      border: 1.5px solid #cbd5e1 !important;
+      color: #0f172a !important;
+      font-size: 11.5px !important;
+      font-weight: 800 !important;
+      padding: 2px 7px !important;
+      border-radius: 6px !important;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18) !important;
+      white-space: nowrap !important;
+    }
+    .export-label-tip::before { display: none !important; }
+
     .mk-transit {
       display: flex;
       align-items: center;
@@ -1828,7 +1841,7 @@
       zoom: 12,
       zoomControl: false
     });
-    L.control.zoom({ position: "bottomright" }).addTo(map);
+    const zoomCtrl = L.control.zoom({ position: "bottomright" }).addTo(map);
 
     // 多底图源（全部实测本地 file:// 空 Referer 直接返回 HTTP 200，免 Key 零 403，日本区域精准 WGS-84）
     const tileLayers = {
@@ -2069,6 +2082,15 @@
           .bindPopup(popupHtml, { maxWidth: 300 })
           .on("click", () => highlightCard(s.id))
           .addTo(markerLayer);
+
+        if (isCleanExport && s.type === "sight") {
+          marker.bindTooltip(s.name, {
+            permanent: true,
+            direction: "right",
+            offset: [13, 0],
+            className: "export-label-tip"
+          });
+        }
 
         markerIndex.set(s.id, marker);
 
@@ -2863,8 +2885,8 @@
       document.querySelector(".map-legend").style.display = "none";
       document.getElementById("edgeHints").style.display = "none";
       document.querySelector(".workspace").style.height = "100vh";
-      map.zoomControl.remove();
-      setTimeout(() => map.invalidateSize(), 50);
+      zoomCtrl.remove();
+      map.invalidateSize(false);
     }
     if (initDayParam && DAYS.some(d => d.id === initDayParam)) {
       currentDay = initDayParam;
