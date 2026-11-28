@@ -1067,6 +1067,7 @@
 
       <div class="map-float-top">
         <button class="map-pill active" id="tileGsi" onclick="switchTile('gsi')">地图</button>
+        <button class="map-pill" id="tileGoogle" onclick="switchTile('google')">谷歌</button>
         <button class="map-pill" id="tileSat" onclick="switchTile('sat')">卫星</button>
         <button class="map-pill" onclick="fitCurrentView()">复位</button>
       </div>
@@ -1884,7 +1885,7 @@
       activeTileKey = name;
       activeTile = tileLayers[name].addTo(map);
       document.querySelectorAll(".map-float-top .map-pill").forEach(btn => btn.classList.remove("active"));
-      const idMap = { gsi: "tileGsi", sat: "tileSat" };
+      const idMap = { gsi: "tileGsi", google: "tileGoogle", sat: "tileSat" };
       const btn = idMap[name] ? document.getElementById(idMap[name]) : null;
       if (btn) btn.classList.add("active");
     }
@@ -1971,17 +1972,17 @@
 
       const stops = getVisibleStops();
       const extras = getVisibleExtras();
-      const boundsPoints = [[HOTEL.lat, HOTEL.lng]];
+      const boundsPoints = isCleanExport ? [] : [[HOTEL.lat, HOTEL.lng]];
 
-      // 2. 主行程实线连线（仅连主线景点，不含补充选项集；Day 1 从机场→酒店→景点，其余天从酒店出发）
+      // 2. 主行程实线连线（仅连主线景点，不含补充选项集；Day 1 或干净截图模式只连当天主线点）
       const daysToDraw = currentDay === "all" ? DAYS.filter(d => d.id !== "all").map(d => d.id) : [currentDay];
       daysToDraw.forEach(dId => {
         const dayMeta = getDayMeta(dId);
         let lineStops = stops.filter(s => s.day === dId && s.type !== "food");
         if (lineStops.length === 0) lineStops = stops.filter(s => s.day === dId);
         if (currentDay !== "all" && lineStops.length > 0) {
-          const startsAtAirport = dId === "d1";
-          const coords = startsAtAirport
+          const skipHotelStart = dId === "d1" || isCleanExport;
+          const coords = skipHotelStart
             ? lineStops.map(s => [s.lat, s.lng])
             : [[HOTEL.lat, HOTEL.lng], ...lineStops.map(s => [s.lat, s.lng])];
           L.polyline(coords, {
@@ -2110,7 +2111,7 @@
         if (currentDay === "all") {
           map.flyTo([35.682, 139.772], 12, { duration: 0.6 });
         } else {
-          map.fitBounds(L.latLngBounds(boundsPoints), { padding: [46, 46], maxZoom: 14 });
+          map.fitBounds(L.latLngBounds(boundsPoints), { padding: isCleanExport ? [56, 56] : [46, 46], maxZoom: isCleanExport ? 16 : 14 });
         }
       }
       setTimeout(updateEdgeHints, 120);
@@ -2849,10 +2850,39 @@
       }
     });
 
+    // URL 参数支持（如 ?day=d3&tile=google&clean=1，用于干净截图导出，正常访问无影响）
+    const urlParams = new URLSearchParams(window.location.search);
+    const isCleanExport = urlParams.get("clean") === "1";
+    const initDayParam = urlParams.get("day");
+    const initTileParam = urlParams.get("tile");
+    const customBoundsParam = urlParams.get("bbox"); // minLat,minLng,maxLat,maxLng
+    if (isCleanExport) {
+      document.querySelector(".topbar").style.display = "none";
+      document.getElementById("sidebar").style.display = "none";
+      document.querySelector(".map-float-top").style.display = "none";
+      document.querySelector(".map-legend").style.display = "none";
+      document.getElementById("edgeHints").style.display = "none";
+      document.querySelector(".workspace").style.height = "100vh";
+      map.zoomControl.remove();
+      setTimeout(() => map.invalidateSize(), 50);
+    }
+    if (initDayParam && DAYS.some(d => d.id === initDayParam)) {
+      currentDay = initDayParam;
+    }
+    if (initTileParam && tileLayers[initTileParam]) {
+      switchTile(initTileParam);
+    }
+
     // 首次初始化渲染
     renderDayTabs();
     renderItinerary();
     renderMap(true);
+    if (customBoundsParam) {
+      const b = customBoundsParam.split(",").map(Number);
+      if (b.length === 4 && b.every(Number.isFinite)) {
+        map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: [24, 24], maxZoom: 16 });
+      }
+    }
   </script>
 </body>
 </html>
