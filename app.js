@@ -43,6 +43,7 @@
     if(manual)reasons.push({kind:'user',label:'用户主动隐藏',text:`用户主动隐藏：${manual.reason}`});
     return reasons;
   };
+  const isStarred = item => Boolean(item && (D.coreIds.includes(item.id) || item.id === 20002));
   const eligible=item=>state.showHidden||hiddenReasons(item).length===0;
   const mapEligible=item=>item.id===D.indoorArea.id?item.items.some(id=>eligible(byId.get(id))):eligible(item);
   const durationText=item=>item.durationLabel||(item.durationMinutes?`约 ${item.durationMinutes} 分钟`:item.duration||'按现场体验安排');
@@ -154,7 +155,7 @@
       if(!['all','hidden'].includes(state.category)&&itemCategory(item)!==state.category)return false;
       if (state.area !== 'all' && item.area !== state.area) return false;
       if (q && !`${item.name}${item.short}${item.en}${item.aliases}${areas.get(item.area).name}${indoorIds.has(item.id)?D.indoorArea.name+D.indoorArea.en:''}`.normalize('NFKC').toLowerCase().replace(/\s+/g,'').includes(q)) return false;
-      if (state.filter === 'recommended' && !D.coreIds.includes(item.id)) return false;
+      if (state.filter === 'recommended' && !isStarred(item)) return false;
       if (state.filter === 'gentle' && item.intensity !== 1) return false;
       if (state.filter === 'thrill' && item.intensity !== 3) return false;
       if (state.filter === 'dpa' && !hasDPA(item)) return false;
@@ -182,7 +183,7 @@
     $$('#filters button').forEach(b => { const active=b.dataset.category===state.category; b.classList.toggle('active',active); b.setAttribute('aria-pressed',String(active)); });
     $('#attraction-list').innerHTML = count ? currentResults.map(item => {
       const area=areas.get(item.area),reasons=hiddenReasons(item),stop=activePlan?.stops.find(stop=>stop.id===item.id);
-      return `<article class="attraction-row ${state.selected===item.id?'selected':''}" style="--area-color:${area.color}"><button class="attraction-open" data-select="${item.id}" aria-label="查看${escapeHTML(item.name)}详情"><div class="list-photo ${item.image?'':'list-symbol'}">${item.image?`<img src="${item.image}" alt="" loading="lazy" width="80" height="70">`:icons(diningIcon(item))}${stop?`<span class="list-order">${stop.order}</span>`:''}</div><span class="list-copy"><strong>${item.short}${D.coreIds.includes(item.id)?icons('star'):''}</strong><span class="row-tags"><span>${item.stall?'路边小摊':categoryNames[itemCategory(item)]}</span><span>${item.type==='restaurant'?diningMethod(item):item.playType}</span>${item.type==='restaurant'?'':`<span>${durationText(item)}</span>`}</span>${reasons.length?`<span class="row-hidden-reason">${reasons.map(reason=>escapeHTML(reason.text)).join('<br>')}</span>`:''}</span></button></article>`;
+      return `<article class="attraction-row ${state.selected===item.id?'selected':''}" style="--area-color:${area.color}"><button class="attraction-open" data-select="${item.id}" aria-label="查看${escapeHTML(item.name)}详情"><div class="list-photo ${item.image?'':'list-symbol'}">${item.image?`<img src="${item.image}" alt="" loading="lazy" width="80" height="70">`:icons(diningIcon(item))}${stop?`<span class="list-order">${stop.order}</span>`:''}</div><span class="list-copy"><strong>${item.short}${isStarred(item)?icons('star'):''}</strong><span class="row-tags"><span>${item.stall?'路边小摊':categoryNames[itemCategory(item)]}</span><span>${item.type==='restaurant'?diningMethod(item):item.playType}</span>${item.type==='restaurant'?'':`<span>${durationText(item)}</span>`}</span>${reasons.length?`<span class="row-hidden-reason">${reasons.map(reason=>escapeHTML(reason.text)).join('<br>')}</span>`:''}</span></button></article>`;
     }).join('') : `<div class="empty-state">${icons('search')}<h3>没有找到匹配项目</h3><p>试试项目的中文名、英文名，或放宽筛选。</p><button class="outline-button" data-action="clear-filters">查看全部项目</button></div>`;
     const ids=new Set(currentResults.map(item=>mapItemId(item.id)));
     $$('.map-pin').forEach(pin => { const item=byId.get(Number(pin.dataset.select));pin.hidden=!mapEligible(item); pin.classList.toggle('is-filtered-out',!ids.has(item.id)); pin.classList.toggle('is-selected',item.id===mapItemId(state.selected)); pin.classList.toggle('is-closed',Boolean(closureOn(item)));pin.classList.toggle('has-dpa',hasDPA(item)&&!closureOn(item)); });
@@ -218,6 +219,10 @@
     setHash(`#project-${id}`);
     requestAnimationFrame(()=>{focusMap(item);if(focusDetail)$('#detail-panel').focus({preventScroll:true});});
   }
+  function showAnnounceText(date){
+    const [year,month]=date.split('-').map(Number),prevYear=month===1?year-1:year,prevMonth=month===1?12:month-1;
+    return `${prevYear} 年 ${prevMonth} 月 8 日左右（官方通常在前一个月 8 日左右公布下月场次）`;
+  }
   function showTimeText(item){if(closureOn(item))return '所选日期已公布停演';const times=P.showTimes(item.id,dateForStatus());return times===null?'场次待公布':times.length?times.join(' / '):'所选日期暂无场次';}
   function showReferenceHTML(item,compact=false){
     const ref=D.showReferences[item.id];if(!ref)return '';
@@ -234,11 +239,13 @@
     const diningDetails=item.type==='restaurant'?`${booking}${item.mobileOrder?mobileOrderHTML(item):''}${item.mapLocationNote?`<p class="quiet-note">${item.mapLocationNote}</p>`:''}`:'';
     const timing=!isGroup&&item.type!=='restaurant'?`<p class="detail-duration">${durationText(item)}<small>${item.durationIsEstimate?'导览建议，不含排队':'体验时长，不含排队'}</small></p>`:'';
     const times=item.type==='show'?P.showTimes(item.id,dateForStatus()):null;
-    const showSchedule=item.type==='show'?`<section class="detail-schedule"><h3>${formatDate(dateForStatus())} 演出时间</h3>${times===null?'<p>该日场次尚未公布。官方通常在前一个月 8 日左右公布下月安排。</p>':times.length?`<ul class="show-time-list">${times.map(time=>`<li><time>${time}</time></li>`).join('')}</ul><small>日本时间</small>`:'<p>该日停演。</p>'}</section>${showReferenceHTML(item)}`:'';
+    const showRef=item.type==='show'?D.showReferences[item.id]:null;
+    const showOpenText=closure?'所选日期停演':times===null?(showRef?`待公布（往期参考 ${showRef.times.join(' / ')} 开演，日本时间）`:'场次待公布'):times.length?`${times.join(' / ')}（日本时间）`:'所选日期停演';
+    const showSchedule=item.type==='show'?`<section class="detail-schedule"><h3>${formatDate(dateForStatus())} 演出安排</h3><dl class="show-facts"><div><dt>场次公布时间</dt><dd>${times===null?showAnnounceText(dateForStatus()):'官方已公布'}</dd></div><div><dt>开演时间</dt><dd>${showOpenText}</dd></div><div><dt>持续时间</dt><dd>${durationText(item)}${item.id===20002?'（建议提前 30 分钟到海港候场，或购演出 DPA）':''}</dd></div></dl>${times&&times.length?`<ul class="show-time-list">${times.map(time=>`<li><time>${time}</time></li>`).join('')}</ul><small>日本时间</small>`:''}</section>${showReferenceHTML(item)}`:'';
     const back=indoorIds.has(item.id)?`<button class="detail-back" data-select="${D.indoorArea.id}">${icons('arrow')}返回室内区</button>`:'';
     const children=item.type==='group'?`<ul class="indoor-projects" aria-label="室内项目">${item.items.filter(id=>eligible(byId.get(id))).map(id=>{const child=byId.get(id);return `<li><button class="indoor-project" data-select="${id}" aria-label="查看${escapeHTML(child.name)}详情"><img src="${child.image}" alt="" width="48" height="48" loading="lazy"><span class="indoor-project-copy"><strong>${child.name}</strong><small>${child.playType} · ${durationText(child)}${closureOn(child)?'<span class="tag closed">暂停运营</span>':''}</small></span>${icons('arrow')}</button></li>`;}).join('')}</ul>`:'';
     const close=`<button class="detail-close icon-button" data-action="close-detail" aria-label="关闭项目详情">${icons('close')}</button>`;
-    const title=`<h2>${item.name}${D.coreIds.includes(item.id)?icons('star'):''}</h2>`;
+    const title=`<h2>${item.name}${isStarred(item)?icons('star'):''}</h2>`;
     panel.innerHTML=`${hasPhoto?photoGalleryHTML(item,photos,close):''}<div class="detail-content">${back}${!hasPhoto?`<div class="detail-group-heading">${title}${close}</div>`:title}${englishLine(item)}${isGroup?'':`<p class="detail-description">${item.oneLine}</p>`}${timing}${status}${hiddenDetails}${diningDetails}${showSchedule}${children}</div><div class="detail-footer"><button class="primary-button" data-action="${item.type==='restaurant'?'go-dining':'go-route'}">${icons(item.type==='restaurant'?'food':'route')}${item.type==='restaurant'?'查看用餐攻略':'查看一日时间表'}</button><a class="detail-official" href="${item.type==='show'?item.scheduleUrl:item.url}" target="_blank" rel="noopener noreferrer">${item.type==='group'?'官方项目目录':item.type==='show'?'官方场次':'官方详情'} ${icons('external')}</a></div>`;panel.scrollTop=0;
     if(photos.length>1)window.bootstrap?.Carousel.getOrCreateInstance($('#detail-gallery',panel),{interval:false,ride:false,pause:false,touch:true,keyboard:true});
   }
@@ -283,7 +290,7 @@
     renderAdmissionPrices();
     const ordered=[...D.coreIds.map(id=>byId.get(id)),...allAttractions.filter(item=>item.dpa&&!D.coreIds.includes(item.id))].filter(eligible);
     $('#dpa-table-body').innerHTML=ordered.map(item=>`<tr><td><button data-select="${item.id}">${item.short}${D.coreIds.includes(item.id)?icons('star'):''}</button>${hiddenReasons(item).map(reason=>`<span class="table-closed">${reason.label}</span>`).join('')}</td><td>¥${number(item.dpa)}</td></tr>`).join('');
-    $('#show-dpa-list').innerHTML=D.dpaShows.filter(item=>{const show=D.shows.find(show=>show.name===item.name);return !show||eligible(show);}).map(item=>`<p class="show-dpa-row"><span>${item.name}</span><strong>¥${number(item.price)}</strong></p>`).join('')+'<p>白天花船无 DPA；可用演出的名额以官方 App 为准。</p>';
+    $('#show-dpa-list').innerHTML=D.dpaShows.filter(item=>{const show=D.shows.find(show=>show.name===item.name);return !show||eligible(show);}).map(item=>{const show=D.shows.find(entry=>entry.name===item.name);return `<p class="show-dpa-row"><span>${item.name}${isStarred(show)?icons('star'):''}</span><strong>¥${number(item.price)}</strong></p>`;}).join('')+'<p>白天花船无 DPA；可用演出的名额以官方 App 为准。</p>';
     const planned=activePlan.rows.filter(row=>row.usesDpa).map(row=>byId.get(row.itemId).short).join('、');
     const budget=activePlan.dpaBudget?`这份草案按 ${planned} 买到 DPA 来留时间，两位成人约 ${number(activePlan.dpaBudget)} 日元。没买到时，需要增加排队时间或删减项目。`:'本日已排项目按普通排队预算。';
     $('#dpa-plan-cost').textContent=budget+(activePlan.dpaExampleCost>activePlan.dpaBudget?` 旁注还列了可选购买；若全部购买，两人合计约 ${number(activePlan.dpaExampleCost)} 日元。`:'');
@@ -321,7 +328,7 @@
       const title=item?(row.kind==='show'?item.name:row.kind==='meal'?`${item.meal} · ${item.name}`:item.short):row.title;
       const actions=activePlan.dpaActions.filter(action=>action.anchorRowIndex===index);
       const notes=actions.map(action=>{const target=byId.get(action.dpaItemId);return `<article class="dpa-note" data-buy="${action.start}"><div class="dpa-note-heading">${icons('ticket')}<time>${clock(action.start)}</time><span>${action.planned?'查 DPA':'可选 DPA'}</span></div><button data-select="${target.id}">${target.short}</button><p class="dpa-target">目标 ${clock(action.targetStart)} 前后使用</p><p>${D.party.adults} 人 ${number(action.pairPrice)} 日元 · 若此时付款，下张最早 ${clock(action.nextEligible)}</p><p>${escapeHTML(action.description)}</p></article>`;}).join('');
-      return `<div class="timeline-item" data-start="${row.start}" data-end="${row.end}"><article class="timed-stop ${row.kind}"><div class="stop-time">${time}</div><div class="stop-body"><div class="stop-title">${order!=null?`<span class="stop-number">${order}</span>`:icons(row.kind==='show'?(row.itemId===20001?'boat':'moon'):row.kind==='meal'?'food':row.kind==='walk'?'arrow':'route')}${item?`<button data-select="${item.id}">${title}${D.coreIds.includes(item.id)?icons('star'):''}</button>`:`<h3>${title}</h3>`}</div>${facts?`<div class="step-facts">${facts}</div>`:''}${row.description?`<p class="step-note">${escapeHTML(row.description)}</p>`:''}</div></article><aside class="dpa-side-list" aria-label="本段 DPA 操作">${notes}</aside>${notes?'<svg class="timeline-branch" aria-hidden="true" focusable="false"></svg>':''}</div>`;
+      return `<div class="timeline-item" data-start="${row.start}" data-end="${row.end}"><article class="timed-stop ${row.kind}"><div class="stop-time">${time}</div><div class="stop-body"><div class="stop-title">${order!=null?`<span class="stop-number">${order}</span>`:icons(row.kind==='show'?(row.itemId===20001?'boat':'moon'):row.kind==='meal'?'food':row.kind==='walk'?'arrow':'route')}${item?`<button data-select="${item.id}">${title}${isStarred(item)?icons('star'):''}</button>`:`<h3>${title}</h3>`}</div>${facts?`<div class="step-facts">${facts}</div>`:''}${row.description?`<p class="step-note">${escapeHTML(row.description)}</p>`:''}</div></article><aside class="dpa-side-list" aria-label="本段 DPA 操作">${notes}</aside>${notes?'<svg class="timeline-branch" aria-hidden="true" focusable="false"></svg>':''}</div>`;
     }).join('');
     renderShows();renderDPA();renderDining();renderRouteOverlay();queueTimelineLayout();
   }
@@ -403,7 +410,7 @@
     const controls={x:controlRect.left-viewportRect.left-4,y:controlRect.top-viewportRect.top-4,w:controlRect.width+8,h:controlRect.height+8};
     const routeIds=new Set(activePlan.stops.map(item=>mapItemId(item.id)));
     const visible=mapNodes.filter(node=>!node.button.hidden).map(node=>{
-      const p=point(node.item),isRoute=routeIds.has(node.item.id),star=D.coreIds.includes(node.item.id),core=$('.pin-core,.dining-core',node.button).getBoundingClientRect();
+      const p=point(node.item),isRoute=routeIds.has(node.item.id),star=isStarred(node.item),core=$('.pin-core,.dining-core',node.button).getBoundingClientRect();
       const cx=core.left+core.width/2,cy=core.top+core.height/2,bounds={l:core.width/2,r:core.width/2,t:core.height/2,b:core.height/2};
       const starBox=$('.pin-star',node.button)?.getBoundingClientRect();
       if(starBox?.width){bounds.l=Math.max(bounds.l,cx-starBox.left);bounds.r=Math.max(bounds.r,starBox.right-cx);bounds.t=Math.max(bounds.t,cy-starBox.top);bounds.b=Math.max(bounds.b,starBox.bottom-cy);}
@@ -501,7 +508,7 @@
     view.x=viewport.clientWidth/2-(left+right)/2*view.scale;view.y=viewport.clientHeight/2-(top+bottom)/2*view.scale;drawMap();
   }
   function renderMap() {
-    $('#map-pins').innerHTML=mapCatalogue.map(item=>{const p=point(item),special=item.type==='show';return `<button class="map-pin ${special?'show-pin show-'+item.id:''}" style="left:${p.x}px;top:${p.y}px;--pin-color:${areas.get(item.area).color}" data-select="${item.id}" aria-label="${item.name}，${areas.get(item.area).name}"><span class="pin-core"></span><span class="pin-label">${item.short}</span>${D.coreIds.includes(item.id)?`<span class="pin-star">${icons('star')}</span>`:''}</button>`;}).join('');
+    $('#map-pins').innerHTML=mapCatalogue.map(item=>{const p=point(item),special=item.type==='show';return `<button class="map-pin ${special?'show-pin show-'+item.id:''}" style="left:${p.x}px;top:${p.y}px;--pin-color:${areas.get(item.area).color}" data-select="${item.id}" aria-label="${item.name}，${areas.get(item.area).name}"><span class="pin-core"></span><span class="pin-label">${item.short}</span>${isStarred(item)?`<span class="pin-star">${icons('star')}</span>`:''}</button>`;}).join('');
     $('#map-dining').innerHTML=D.dining.map(item=>{const p=point(item);return `<button class="dining-pin ${item.snack?'snack-pin':''} ${item.stall?'stall-pin':''}" style="left:${p.x}px;top:${p.y}px" data-select="${item.id}" aria-label="${item.stall?'路边小摊':'餐厅'}：${item.name}"><span class="dining-core">${icons(diningIcon(item))}</span><span class="pin-label">${item.short}</span></button>`;}).join('');
     $('#map-labels').innerHTML=[...mapCatalogue,...D.dining].map(item=>`<span class="map-name" data-label-for="${item.id}">${escapeHTML(mapName(item))}</span>`).join('');
     mapNodes=[...mapCatalogue,...D.dining].map(item=>({item,button:$(`[data-select="${item.id}"]`,item.type==='restaurant'?$('#map-dining'):$('#map-pins')),label:$(`[data-label-for="${item.id}"]`)}));
