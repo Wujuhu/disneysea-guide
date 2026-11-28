@@ -1103,7 +1103,7 @@
         weekday: "周日",
         color: "#f97316",
         lockType: "transit",
-        title: "成田机场 T1 · 浅草文化观光中心 · 浅草寺"
+        title: "成田机场 T1 · 三之轮酒店 · 浅草文化观光中心 · 浅草寺"
       },
       {
         id: "d2",
@@ -1179,10 +1179,18 @@
         jpName: "成田空港第1ターミナル → 日暮里/京成上野",
         lat: 35.7647, lng: 140.3863, type: "transit", source: "new",
         budget: "约 ¥2,580（Skyliner）",
-        desc: "13:50 落地 T1，过关后在 B1F 乘京成 Skyliner 36 分钟至日暮里或 41 分钟至京成上野，转日比谷线 2 站到三之轮，约 16:40 抵酒店放行李。"
+        desc: "13:50 落地 T1，过关后在 B1F 乘京成 Skyliner 36 分钟至日暮里或 41 分钟至京成上野，转日比谷线 2 站到三之轮。"
       },
       {
-        id: "d1-asakusa-view", day: "d1", order: 2,
+        id: "d1-hotel", day: "d1", order: 2,
+        time: "16:30–17:10", name: "plat hostel keikyu minowa forest（酒店办理入住放行李）",
+        jpName: "東京都台東区竜泉3-39-5（三之轮站步行5分）",
+        lat: 35.7248, lng: 139.7934, type: "hotel", source: "saved",
+        budget: "7晚固定基地",
+        desc: "从三之轮站步行 5 分钟抵酒店办理入住、放下行李箱轻装出发，步行 15 分钟即达浅草片区。"
+      },
+      {
+        id: "d1-asakusa-view", day: "d1", order: 3,
         time: "17:30–18:10", name: "浅草文化观光中心 8F 免费展望台",
         jpName: "浅草文化観光センター 展望テラス（开至22:00）",
         lat: 35.7107, lng: 139.7966, type: "sight", source: "saved",
@@ -1190,7 +1198,7 @@
         desc: "隈研吾设计地标，免费直上 8 楼露台，俯瞰仲见世通与亮灯的东京晴空塔、金色啤酒泡沫大楼。"
       },
       {
-        id: "d1-sensoji", day: "d1", order: 3,
+        id: "d1-sensoji", day: "d1", order: 4,
         time: "18:15–19:00", name: "浅草寺 & 雷门（夜间点灯）",
         jpName: "浅草寺・雷門",
         lat: 35.7148, lng: 139.7967, type: "sight", source: "new",
@@ -1198,7 +1206,7 @@
         desc: "特意避开白天过度商业化且人挤人的仲见世通，18:00 后商铺收摊、五重塔与本堂暖色点灯，拍雷门安静出片。"
       },
       {
-        id: "d1-yakiniku-king", day: "d1", order: 4,
+        id: "d1-yakiniku-king", day: "d1", order: 5,
         time: "19:15–20:45", name: "Yakiniku King 浅草 ROX 店（烤肉自助）",
         jpName: "焼肉きんぐ 浅草ROX店（ROX 2G 4F）",
         lat: 35.7124, lng: 139.7929, type: "food", source: "saved",
@@ -1868,14 +1876,17 @@
       const extras = getVisibleExtras();
       const boundsPoints = [[HOTEL.lat, HOTEL.lng]];
 
-      // 2. 主行程实线连线（仅连主线景点，不含补充选项集）
+      // 2. 主行程实线连线（仅连主线景点，不含补充选项集；Day 1 从机场→酒店→景点，其余天从酒店出发）
       const daysToDraw = currentDay === "all" ? DAYS.filter(d => d.id !== "all").map(d => d.id) : [currentDay];
       daysToDraw.forEach(dId => {
         const dayMeta = getDayMeta(dId);
         let lineStops = stops.filter(s => s.day === dId && s.type !== "food");
         if (lineStops.length === 0) lineStops = stops.filter(s => s.day === dId);
         if (currentDay !== "all" && lineStops.length > 0) {
-          const coords = [[HOTEL.lat, HOTEL.lng], ...lineStops.map(s => [s.lat, s.lng])];
+          const startsAtAirport = dId === "d1";
+          const coords = startsAtAirport
+            ? lineStops.map(s => [s.lat, s.lng])
+            : [[HOTEL.lat, HOTEL.lng], ...lineStops.map(s => [s.lat, s.lng])];
           L.polyline(coords, {
             color: dayMeta.color,
             weight: 3,
@@ -1893,17 +1904,21 @@
         }
       });
 
-      // 计算单日景点连续序号（排除餐饮）
+      // 计算单日景点连续序号（仅对 sight 编号，从 1 开始连续）
       const sightSeqMap = new Map();
       daysToDraw.forEach(dId => {
         let seq = 1;
-        stops.filter(s => s.day === dId && s.type !== "food").forEach(s => {
+        stops.filter(s => s.day === dId && s.type === "sight").forEach(s => {
           sightSeqMap.set(s.id, seq++);
         });
       });
 
       // 3. 绘制主行程点位标记
       stops.forEach(s => {
+        if (s.type === "hotel") {
+          markerIndex.set(s.id, hotelMarker);
+          return;
+        }
         const dayMeta = getDayMeta(s.day);
         const isFood = s.type === "food";
         const isTransit = s.type === "transit";
@@ -2142,11 +2157,11 @@
         `;
       }
 
-      // 为主线景点生成连续序号
+      // 为主线景点生成连续序号（仅对 sight 编号，从 1 开始连续）
       const sightSeq = new Map();
       const dayCounter = {};
       stops.forEach(s => {
-        if (s.type !== "food") {
+        if (s.type === "sight") {
           dayCounter[s.day] = (dayCounter[s.day] || 0) + 1;
           sightSeq.set(s.id, dayCounter[s.day]);
         }
@@ -2187,8 +2202,9 @@
 
           const isFood = s.type === "food";
           const isTransit = s.type === "transit";
-          const badgeCls = isFood ? "food" : isTransit ? "transit" : "sight";
-          const badgeTxt = isFood ? "餐" : isTransit ? "站" : sightSeq.get(s.id);
+          const isHotel = s.type === "hotel";
+          const badgeCls = isFood ? "food" : isTransit ? "transit" : isHotel ? "hotel" : "sight";
+          const badgeTxt = isFood ? "餐" : isTransit ? "站" : isHotel ? "H" : sightSeq.get(s.id);
           const rowCls = [
             "stop-row",
             isFood ? "is-food" : "",
