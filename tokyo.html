@@ -2084,10 +2084,11 @@
           .addTo(markerLayer);
 
         if (isCleanExport && s.type === "sight") {
+          const tipDir = s.id === "d3-parco" ? "left" : "right";
           marker.bindTooltip(s.name, {
             permanent: true,
-            direction: "right",
-            offset: [13, 0],
+            direction: tipDir,
+            offset: [tipDir === "left" ? -13 : 13, 0],
             className: "export-label-tip"
           });
         }
